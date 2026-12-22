@@ -32,7 +32,7 @@ const TIPS = [
   'A stone plate that clicks underfoot has spikes below it. Keep moving, or lure something else onto it.',
   'Swinging blades keep perfect time. Watch one full swing, then go.',
   'Traps hurt the dead as much as they hurt you.',
-  'Wading slows you down and soaks up your sprint. Fight on dry stone if you can.',
+  'Wading slows you down. Fight on dry stone if you can.',
   'If you fall, you will haul yourself back up, but it will cost you.',
   'Orrun charges in a straight line. Put a wall behind you, then get out of the way.'];
 const pics = {}; export function preloadShots() { SHOTS.flat().reduce((p, n) => p.then(() => { const i = pics[n] = new Image(); i.src = new URL(`./shots/${n}.webp`, import.meta.url).href; return i.decode().catch(() => {}); }), Promise.resolve()); }
