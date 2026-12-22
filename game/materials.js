@@ -6,7 +6,9 @@ export const U = { uNz:{value:speck()}, uL0:{value:null}, uL1:{value:null}, uL2:
 export const EXT = {}; // scanned materials and gear, filled in by assets.js
 export let TEX = null; const live = new Set(); // swap textures under every material without rebuilding them
 export const setTex = t => { const old = TEX; TEX = t; for (const m of live) { m.own.uA.value = t[m.tex].a; m.own.uB.value = t[m.tex].b; if (m.own.uDA) { m.own.uDA.value = t.carved.a; m.own.uDB.value = t.carved.b; } } if (old) for (const k in old) old[k].rt.dispose(); };
-const VH = `varying vec2 vT; varying vec3 vWP;`;
+// how many times each scan repeats per unit of texture space (three metres on walls and floors, one on carved pieces)
+export const TILE = { wall: 1.2, floor: 1, cobble: 1.25, vault: 1.5, drum: 1.35, carved: .5, wood: .6 };
+const VH = `varying vec2 vT; varying vec3 vWP; uniform float uTile;`;
 const FH = /* glsl */`varying vec2 vT; varying vec3 vWP;
 uniform sampler2D uA,uB,uL0,uL1,uL2,uGD; uniform float uLB,uGI,uTime,uWet,uPom,uDepth,uRust; uniform vec3 uWall; uniform float uDet,uPsh; uniform sampler2D uDA,uDB,uC; uniform float uFlip; float gMet=0.; uniform vec4 uT1,uT2,uT3; vec2 gDx,gDy,gDet=vec2(0);
 float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -50,11 +52,14 @@ const SURF = /* glsl */`
  #ifdef WORLD
   float mac=nt(vWP.xz*.31+vWP.y*.27)*.6+nt(vWP.zx*.93+vWP.y*.8)*.4; alb*=uWall*mix(.68,1.22,mac)*(vWP.y<-.4?exp((vWP.y+.4)*.42):1.);
   alb*=mix(1.,mix(.5,1.,smoothstep(.0,1.1,vWP.y+nt(vWP.xz*2.+vWP.y)*.5-.25)),step(.02,vWP.y));
-  float ms=smoothstep(.56,.8,nt(vWP.xz*.5+vWP.y*.6+9.)*.65+nt(vWP.xz*4.+vWP.y*4.)*.35)*uWet*smoothstep(.75,.35,gA.a); alb=mix(alb,vec3(.045,.06,.022),ms*.75);
+  float up_=abs(inverseTransformDirection(normalize(vNormal),viewMatrix).y), wl=1.-smoothstep(.3,.7,up_), al=vWP.x+vWP.z;
+  float dr=smoothstep(.56,.78,nt(vec2(al*1.9,vWP.y*.16+3.))*.72+nt(vec2(al*6.5,vWP.y*.5))*.28)*wl*uWet*smoothstep(-.3,1.4,vWP.y); alb*=1.-.52*dr; gB.b=mix(gB.b,.42,dr*.7); // water has run down here
+  float g0=nt(vWP.xz*.55+vWP.y*.62+9.)*.6+nt(vWP.xz*3.1+vWP.y*3.3)*.28+nt(vWP.xz*13.+vWP.y*11.)*.12, ms=smoothstep(.50,.66,g0+dr*.10+(1.-smoothstep(.0,.9,vWP.y))*.05)*min(1.,uWet*1.15);
+  float jo=smoothstep(.62,.30,gA.a), mo=ms*mix(.30,1.,jo); vec3 mc=mix(vec3(.030,.044,.012),vec3(.075,.092,.026),nt(vWP.xz*24.+vWP.y*21.)*.65+gA.a*.3); alb=mix(alb,mc,mo*.86); gB.b=mix(gB.b,.95,mo); gB.a=mix(gB.a,1.,mo*.4);
  #endif
  #ifdef WET
   float pw=smoothstep(.5,.72,nt(vWP.xz*.42+3.)*.75+nt(vWP.xz*1.7)*.25)*uWet; gWater=smoothstep(-.06,.1,pw*1.05-gA.a*.9-.0)*step(.01,pw);
-  alb*=mix(1.,.42,max(gWater,pw*.6));
+  alb*=mix(1.,.42,max(gWater,pw*.6)); gB.b=mix(gB.b,.34,max(pw*.9,uWet*.35)*(1.-gWater));
   #ifdef WATER
    gWater=.94; alb=vec3(.020,.026,.018)+.02*smoothstep(.55,.8,ns(vWP.xz*1.3+uTime*.05));
   #endif
@@ -94,7 +99,7 @@ const LIGHT = /* glsl */`
   #ifdef SKIN
    { float nl=dot(normal,normalize((viewMatrix*vec4(dP,0.)).xyz)); reflectedLight.directDiffuse+=diffuseColor.rgb*bl.color*vec3(.16,.035,.015)*smoothstep(-.35,.05,nl)*(1.-smoothstep(.05,.45,nl)); } // light bleeding through skin at the shadow line
   #endif
-  float up=.72+.28*gN.y*.5; float cor=mix(.35,1.,smoothstep(.1,.75,gAmb.a));
+  float up=.88+.10*gN.y; float cor=mix(.35,1.,smoothstep(.1,.75,gAmb.a));
   vec2 gb=vWP.xz*uGI; vec3 dyn=textureLod(uGD,gb+gN.xz*1.1*uGI,0.).rgb*.62+textureLod(uGD,gb+gN.xz*2.6*uGI,0.).rgb*.38; // light your torch and spells have thrown off the walls
   gAmb.rgb+=dyn*.9; irradiance+=(gAmb.rgb+col*(1.-w)*.45)*cor*up; }`;
 // three.js works out every lamp for every pixel, even lamps that are off. Skip those
@@ -103,8 +108,8 @@ export function surf(tex, o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, metalness: o.metal ?? 0, roughness: 1, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vc, envMapIntensity: 1 });
   const d = m.defines; if (o.pom) d.POM = 1; if (o.world) d.WORLD = 1; if (o.wet || o.water) d.WET = 1; if (o.water) d.WATER = 1; if (o.vm) d.VM = 1; if (o.clean) d.CLEAN = 1; if (o.plain) d.PLAIN = 1; if (o.skin) d.SKIN = 1; if (o.web) { d.WEB = 1; m.transparent = true; m.depthWrite = false; }
   const x = EXT[tex]; if (x) d.EXT = 1;
-  const own = { uA:{value:x ? x.c : TEX[tex].a}, uB:{value:x ? x.n : TEX[tex].b}, uC:{value:x?.r}, uFlip:{value:x?.flip ?? 1}, uDepth:{value:o.plain || o.pom || 0}, uRust:{value:o.metal && !o.clean && !o.plain ? 1 : 0} };
-  if (['wall', 'floor', 'cobble', 'carved'].includes(tex) && !o.vm) { d.DET = 1; own.uDA = { value: TEX.carved.a }; own.uDB = { value: TEX.carved.b }; } // grain of raw stone up close
+  const own = { uA:{value:x ? x.c : TEX[tex].a}, uB:{value:x ? x.n : TEX[tex].b}, uC:{value:x?.r}, uFlip:{value:x?.flip ?? 1}, uTile:{value:x ? 1 : TILE[tex] ?? 1}, uDepth:{value:o.plain || o.pom || 0}, uRust:{value:o.metal && !o.clean && !o.plain ? 1 : 0} };
+  if (['wall', 'floor', 'cobble', 'carved', 'vault', 'drum'].includes(tex) && !o.vm) { d.DET = 1; own.uDA = { value: TEX.carved.a }; own.uDB = { value: TEX.carved.b }; } // grain of raw stone up close
   if (o.skin) Object.assign(own, o.skin);
   if (o.wall) own.uWall = { value: o.wall };
   if (o.glow) { m.emissive.set(o.glow); m.emissiveIntensity = o.glowI ?? 1; if (!o.soft) d.EMBER = 1; }
@@ -116,7 +121,7 @@ export function surf(tex, o = {}) {
       #ifdef USE_INSTANCING
        wp_=instanceMatrix*wp_;
       #endif
-      vWP=(modelMatrix*wp_).xyz; vT=uv; ${o.skin ? 'vSk=aSk;' : ''}`);
+      vWP=(modelMatrix*wp_).xyz; vT=uv*uTile; ${o.skin ? 'vSk=aSk;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FH)
       .replace('#include <map_fragment>', SURF)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(gB.b,.045,gWater);`)
@@ -139,7 +144,7 @@ export function surf(tex, o = {}) {
          { vec3 rv=reflect(-geometryViewDir,normal); float g1=max(dot(rv,normalize(vec3(-.62,.30,.42))),0.),g2=max(dot(rv,normalize(vec3(-.35,.75,-.35))),0.); // what you hold also mirrors your own torch and its glow on the walls
           radiance+=vec3(1.,.60,.30)*(pow(g1,mix(26.,4.,material.roughness))*1.1+pow(g2,3.)*.20)+vec3(.12,.09,.07)*(.75+.6*rv.y); }
         #else
-         radiance*=(gAmb.rgb*1.15+vec3(.05))*mix(1.,.22,gWater);
+         radiance*=(gAmb.rgb*1.15+vec3(.05))*mix(1.,.05,gWater);
         #endif
         iblIrradiance*=0.;`)
       .replace('#include <aomap_fragment>', `float ao_=mix(gB.a,1.,gWater*.7); reflectedLight.indirectDiffuse*=ao_; reflectedLight.indirectSpecular*=ao_*ao_; reflectedLight.directDiffuse*=mix(1.,ao_,.55); reflectedLight.directSpecular*=ao_;`)

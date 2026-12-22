@@ -1,0 +1,6 @@
+// Runs any pushed commit on a real graphics card without putting it live. Open a plain page on the site, set window.SHA, paste this.
+(async () => { const base = `https://raw.githubusercontent.com/MrBeav/Hollowmarch/${window.SHA}/game/`, q = window.QS || '?test=1&q=3', get = f => fetch(base + f).then(r => { if (!r.ok) throw f; return r.text(); });
+  let html = await get('index.html'); const seen = {}, todo = ['main.js']; while (todo.length) { const f = todo.pop(); if (seen[f]) continue; let s = await get(f); s = s.replace(/import\.meta\.url/g, JSON.stringify(base + f)).replace(/(from\s*|import\s*\(?\s*)'\.\/([\w-]+\.js)'/g, (m, a, n) => { todo.push(n); return `${a}'hm/${n}'`; }); seen[f] = s; }
+  const map = JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/s)[1]); for (const f in seen) map.imports['hm/' + f] = URL.createObjectURL(new Blob([seen[f]], { type: 'text/javascript' }));
+  html = html.replace(/<script type="importmap">.*?<\/script>/s, `<script type="importmap">${JSON.stringify(map)}</script>`).replace(/<script type="module" src="\.\/main\.js"><\/script>/, `<script type="module">import 'hm/main.js'</script>`).replace(/(src|href)="\.\//g, `$1="${base}`).replace(/url\((['"]?)\.\//g, `url($1${base}`);
+  history.replaceState(0, '', location.pathname + q); document.open(); document.write(html); document.close(); })();

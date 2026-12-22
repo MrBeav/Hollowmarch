@@ -99,7 +99,7 @@ export class Post {
       void main(){vec2 c=vUv-.5;float r=dot(c,c);vec3 o=tm(vUv);
        vec2 ca=c*r*.006*(1.+uHurt*5.);o.r=tm(vUv+ca).r;o.b=tm(vUv-ca).b;
        vec3 nb=(tm(vUv+vec2(px.x,0))+tm(vUv-vec2(px.x,0))+tm(vUv+vec2(0,px.y))+tm(vUv-vec2(0,px.y)))*.25;o=clamp(o+(o-nb)*uSharp,0.,1.);
-       o*=1.-r*.75;float g=dot(o,vec3(.3,.6,.1));o=mix(o,g*vec3(1.05,.55,.5),uLow*.55);o+=vec3(.5,.02,.0)*(uHurt*.9+uLow*.18)*smoothstep(.08,.55,r);
+       o*=1.-r*.62;float g=dot(o,vec3(.3,.6,.1));o=mix(vec3(g),o,.86);o=max(o+vec3(-.0016,.0004,.0022)*(1.-smoothstep(0.,.25,g)),0.);o=mix(o,g*vec3(1.05,.55,.5),uLow*.55);o+=vec3(.5,.02,.0)*(uHurt*.9+uLow*.18)*smoothstep(.08,.55,r);
        o=mix(12.92*o,1.055*pow(max(o,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,o));
        float n=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5453);o+=(n-.5)*.022;gl_FragColor=vec4(o*uFade,1.);}`,
       { t:u(null), tB:u(null), px:u(new THREE.Vector2()), uTime:U.uTime, uHurt:u(0), uLow:u(0), uExp:u(1), uSharp:u(.35), uFade:u(1) });

@@ -1,7 +1,11 @@
 // Generates every surface texture on the graphics card at load time.
 // Each surface is two packed maps:  A = albedo.rgb + height   B = normal.xy + roughness + occlusion
 import * as THREE from 'three';
-export const KIND = { wall:0, floor:1, cobble:2, wood:3, iron:4, bone:5, carved:6, cloth:7, steel:8 };
+export const KIND = { wall:0, floor:1, cobble:2, wood:3, iron:4, bone:5, carved:6, cloth:7, steel:8, vault:9, drum:10 };
+// these surfaces are real scanned stone and wood (Poly Haven), recoloured by tools/stone-bake.py. 4: a 4K version for Ultra
+const SCAN = { wall: 4, floor: 4, cobble: 2, wood: 2, carved: 2, vault: 2, drum: 2 };
+const PACK = `precision highp float; in vec2 vUv; layout(location=0) out vec4 A; layout(location=1) out vec4 B; uniform sampler2D tC,tN,tR;
+void main(){vec3 n=texture(tN,vUv).rgb;vec2 r=texture(tR,vUv).rg;A=vec4(texture(tC,vUv).rgb,n.b);B=vec4(n.rg,clamp(r.g,.05,1.),r.r);}`;
 
 const NOISE = /* glsl */`
 precision highp float; precision highp int;
@@ -99,12 +103,14 @@ export async function makeTextures(renderer, max, aniso, onStep) {
   // 4K maps are drawn in tiles, so no single job is long enough for the driver to give up on
   const tiled = (t, z) => { const n = z > 2048 ? 2 : 1, q = z / n; t.scissorTest = n > 1; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { t.scissor.set(x * q, y * q, q, q); renderer.setRenderTarget(t); renderer.render(scene, cam); } };
   const out = {}, bump = { wall: .085, floor: .07, cobble: .1, wood: .05, iron: .03, bone: .05, carved: .06, cloth: .05, steel: .02 };
-  const names = Object.keys(KIND);
+  const names = Object.keys(KIND), T = new THREE.TextureLoader(), at = f => T.loadAsync(new URL(`./assets/stone/${f}.webp`, import.meta.url).href), scans = {};
+  for (const k in SCAN) { const f = k + (SCAN[k] === 4 && max > 2048 ? '4' : ''); scans[k] = Promise.all([at(f + '_c'), at(f + '_n'), at(k + '_r')]); scans[k].catch(() => {}); }
   for (let i = 0; i < names.length; i++) {
     const k = names[i]; onStep(k, i / names.length); await new Promise(r => setTimeout(r));
-    const size = BIG.has(k) ? max : Math.min(max, 2048), hrt = heights(size), rt = new THREE.WebGLRenderTarget(size, size, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
+    const size = SCAN[k] ? Math.min(max, SCAN[k] * 1024) : BIG.has(k) ? max : Math.min(max, 2048), hrt = SCAN[k] ? null : heights(size), rt = new THREE.WebGLRenderTarget(size, size, { count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
       wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: aniso });
     rt.textures[0].colorSpace = THREE.SRGBColorSpace;
+    if (SCAN[k]) { const [c, n, q] = await scans[k]; c.colorSpace = THREE.SRGBColorSpace; for (const t of [c, n, q]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 1; } const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: PACK, depthTest: false, depthWrite: false, uniforms: { tC: { value: c }, tN: { value: n }, tR: { value: q } } }); quad.material = m; tiled(rt, size); renderer.setRenderTarget(null); m.dispose(); c.dispose(); n.dispose(); q.dispose(); out[k] = { a: rt.textures[0], b: rt.textures[1], rt }; continue; }
     const mh = mk(HEIGHT, KIND[k], size), mf = mk(FINAL, KIND[k], size); // one small shader per surface compiles far faster than one big one
     quad.material = mh; tiled(hrt, size);
     mf.uniforms.tH.value = hrt.texture; mf.uniforms.bump.value = bump[k];
