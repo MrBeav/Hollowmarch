@@ -9,7 +9,7 @@ import { Vaults } from './vault.js';
 export const THEMES = [
   { name: 'The Drowned Crypts', wall: [1.0, .97, .92], torch: [1, .67, .40], amb: [.074, .090, .104], wet: .95, fungus: 0x1f8fb0, dens: .012 },
   { name: 'The Bone Galleries', wall: [.93, 1.02, .96], torch: [.70, 1, .66], amb: [.076, .096, .098], wet: .75, fungus: 0x3fae5a, dens: .017 },
-  { name: 'The Cinder Throne', wall: [.72, .62, .58], torch: [1, .54, .28], amb: [.104, .076, .074], wet: .35, fungus: 0xc04a18, dens: .021 } ];
+  { name: 'The Cinder Throne', wall: [.72, .62, .58], torch: [1, .54, .28], amb: [.104, .076, .074], wet: .35, fungus: 0xc04a18, dens: .011 } ];
 const M4 = THREE.Matrix4, V3 = THREE.Vector3, cache = {};
 // ---- geometry helpers -------------------------------------------------------
 export function boxUV(g, s = 1 / 3) { // project texture along each triangle's main axis, in metres
