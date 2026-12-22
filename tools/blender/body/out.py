@@ -174,8 +174,8 @@ for o in allm:
     elif n_.startswith('metal') and n_[5] in 'LR':add('metal',o,bootW(pts(o)),'box',lambda p,n_,g:np.ones((len(p),4)))
     elif n_ in('belt','belt_end') or n_[:9] in('leather_p','leather_v') or n_ in('metal_b1','metal_b2','metal_p'):
         q=pts(o);w=np.zeros((len(q),len(BN)));w[:,0]=1
-        if n_[:9]=='leather_v':w[:,0]=.55;w[:,ix('tL')]=.45
-        if n_[:9]=='leather_p' or n_=='metal_p':f_=.12+.45*ss(1.0,.86,q[:,2]);w[:,0]=1-f_;w[:,ix('tR')]=f_
+        if n_[:9]=='leather_v':w[:]=nearW(np.array([vi[int(n_[9])][0]]),90,Sw)
+        if n_[:9]=='leather_p' or n_=='metal_p':w=nearW(q,220,Sw)
         if n_=='belt_end':k=ss(.975,.93,q[:,2])[:,None];w=w*(1-k)+nearW(q,10,Sw)*k
         add('metal' if n_[0]=='m' else 'leather',o,w,'box',leather(.75 if n_.startswith('belt') else 1.) if n_[0]!='m' else (lambda p,n_,g:np.ones((len(p),4))))
     elif n_ in('leather_strap','metal_s'):add('leather' if n_[0]=='l' else 'metal',o,nearW(pts(o),12,Sw),'box',leather(.7) if n_[0]=='l' else (lambda p,n_,g:np.ones((len(p),4))))
@@ -191,7 +191,7 @@ Tb=bvh(T);sp=[]
 for z_,x_,s_ in[('legs',.105,.74),('legs',-.115,.69),('legs',.13,.575),('legs',-.125,.53),('belly',.06,1.075),('belly',-.075,1.03),('belly',.01,.90),('chest',.095,1.235),('chest',-.085,1.27),('chest',-.115,1.15)]:
     h=(Tb if z_=='legs' else Sb).ray_cast(V((x_,-.7,s_)),V((0,1,0)))[0];sp.append(dict(z=z_,p=[round(h.x,4),round(h.z,4),round(-h.y,4)]))
 CC=lambda p:np.stack([p[...,0],p[...,2],-p[...,1]],-1);arm=np.array(tail['uL'])-np.array(J['uL'])
-hd=dict(bones=BN,parents=PAR,heads=CC(np.array([J[k] for k in BN],float)).round(5).tolist(),arm=[CC(arm).round(4).tolist(),(CC(arm)*[-1,1,1]).round(4).tolist()],toe=round(float(math.atan2(.066,.15)),4),spots=sp,vials=[dict(p=CC(np.array(p)).round(4).tolist(),a=a) for p,a in vi],parts=[]);blob=b''
+hd=dict(bones=BN,parents=PAR,heads=CC(np.array([J[k] for k in BN],float)).round(5).tolist(),arm=[CC(arm).round(4).tolist(),(CC(arm)*[-1,1,1]).round(4).tolist()],toe=round(float(math.atan2(.066,.15)),4),spots=sp,vials=[dict(p=CC(np.array(p)).round(4).tolist(),a=a,w=[[int(i_),round(float(x_),4)] for i_,x_ in enumerate(nearW(np.array([p]),90,Sw)[0]) if x_>.004]) for p,a in vi],parts=[]);blob=b''
 def putb(a):
     global blob
     while len(blob)%4:blob+=b'\0'

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { BODY } from './assets.js';
 import { surf } from './materials.js';
 const V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-const _a = new V3(), _b = new V3(), _c = new V3(), _q = new Q(), _q2 = new Q(), _m = new M4(), UP = new V3(0, 1, 0), RX = new V3(1, 0, 0);
+const _a = new V3(), _b = new V3(), _c = new V3(), _q = new Q(), _q2 = new Q(), _m = new M4(), _m2 = new M4(), _m3 = new M4(), UP = new V3(0, 1, 0), RX = new V3(1, 0, 0);
 export const NGASH = 10;
 function geo(p) { const o = BODY.o, b = BODY.b, g = new THREE.BufferGeometry(), F = (at, n) => new Float32Array(b.slice(o + at, o + at + n * 4)), u8 = at => new Uint8Array(b.slice(o + at, o + at + p.nv * 4)); g.setAttribute('position', new THREE.BufferAttribute(F(p.pos, p.nv * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int16Array(b.slice(o + p.nor, o + p.nor + p.nv * 8)), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(F(p.uv, p.nv * 2), 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(u8(p.si), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(u8(p.sw), 4, true)); g.setAttribute('color', new THREE.BufferAttribute(u8(p.col), 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(b.slice(o + p.idx, o + p.idx + p.ni * 4)), 1)); return g; }
 export class Body {
@@ -20,7 +20,7 @@ export class Body {
     this.slot = { helm: this.b.neck, chest: this.b.chest, belt: this.b.pelvis, thighL: this.b.tL, thighR: this.b.tR, shinL: this.b.sL, shinR: this.b.sR, footL: this.b.fL, footR: this.b.fR, armL: this.b.uL, armR: this.b.uR };
     this.vials = []; this.gash = Array.from({ length: NGASH }, () => ({ o: 0, to: 0, dry: 0 })); this.feet = { L: { s: 1, x: 0, z: 0, y: 0, yaw: 0, t: 1 }, R: { s: -1, x: 0, z: 0, y: 0, yaw: 0, t: 1 } }; this.gp = 0; this.mv = 0; this.py = null; this.T = 0; this.dir = new V3(0, 0, 1); this.sh = { L: new V3(), R: new V3() }; this.land = 0; this.lean = 0; this.step = 0; }
   // small things that hang from the belt, such as the potions you carry
-  hang(list) { for (const { g, p, r } of list) { g.position.fromArray(p).sub(this.rest.pelvis); if (r) g.rotation.set(...r); g.userData.p = g.position.clone(); this.b.pelvis.add(g); this.vials.push(g); } }
+  hang(list) { for (const { g, p, r, w } of list) { g.position.fromArray(p); if (r) g.rotation.set(...r); g.updateMatrix(); g.userData.rest = g.matrix.clone(); g.userData.w = w; g.matrixAutoUpdate = false; this.group.add(g); this.vials.push(g); } }
   place(s) { this.py = s.yaw; for (const k in this.feet) { const f = this.feet[k]; f.t = 1; this.home(f, s, this.py); f.x = f.hx; f.z = f.hz; f.yaw = this.py; f.y = s.gy; } this.mv = 0; }
   home(f, s, yaw) { const w = (.115 + .03 * this.dn) * f.s, fw = f.s * -.045 + this.back(s), sn = Math.sin(yaw), c = Math.cos(yaw); f.hx = s.x - c * w - sn * fw; f.hz = s.z + sn * w - c * fw; } // yaw 0 looks along -z, his left is -x
   back(s) { return -.03 + .17 * this.dn; }
@@ -45,7 +45,7 @@ export class Body {
     // ---- spine: from the hips round to where you look; leaning back out of your own view as you look down
     const B = this.b, back = -.42 * this.dn, fwd = (.06 + run * .10) * m * (rev ? -.4 : 1) * (1 - this.dn), tw = dy + sw * .30, roll = Math.cos(g) * .035 * m; B.pelvis.rotation.set(.02 + run * .05 * m * (1 - this.dn), Math.sin(g) * .10 * m, roll, 'YXZ'); B.spine.rotation.set(fwd * .5 + back * .55 + this.land * .10, tw * .42 - Math.sin(g) * .06 * m, -roll * .7, 'YXZ'); B.chest.rotation.set(fwd * .5 + back * .45 + br * .008 + this.land * .06, tw * .58 - Math.sin(g) * .05 * m, -roll * .5, 'YXZ'); B.neck.rotation.set(-back * .5, 0, 0);
     this.group.updateMatrixWorld(true); for (const k of 'LR') this.leg(k); this.group.updateMatrixWorld(true);
-    { const t = B.tL, r = _a.copy(this.rest.tL).sub(this.rest.pelvis); for (const g of this.vials) { _b.copy(g.userData.p).sub(r).applyQuaternion(t.quaternion).add(r); g.position.lerpVectors(g.userData.p, _b, .45); } } // they swing with the thigh
+    if (this.vials.length) { _m2.copy(this.group.matrixWorld).invert(); for (const g of this.vials) { const e = _m3.elements.fill(0); let t = 0; for (const [i, w] of g.userData.w) { _m.multiplyMatrices(this.bones[i].matrixWorld, this.sk.boneInverses[i]); t += w; for (let k = 0; k < 16; k++) e[k] += _m.elements[k] * w; } for (let k = 0; k < 16; k++) e[k] /= t; g.matrix.multiplyMatrices(_m2, _m3).multiply(g.userData.rest); g.matrixWorldNeedsUpdate = true; } } // potions ride on the cloth exactly as their loops do
     for (const k of 'LR') this.sh[k].copy(this.rest['u' + k]).sub(this.rest.chest).applyMatrix4(B.chest.matrixWorld);
     this.gash.forEach((q, i) => { q.o += (q.to - q.o) * (1 - Math.exp(-dt * (q.to > q.o ? 3 : 1))); q.dry = Math.min(1, q.dry + dt / 60); this.u.uGash.value[i].w = q.o; this.u.uDry.value[i] = q.dry; }); }
   leg(k) { const f = this.feet[k], B = this.b, T = B['t' + k], S = B['s' + k], F = B['f' + k], O = B['o' + k], K = this.scale, P = B.pelvis; // all in the pelvis' own frame
