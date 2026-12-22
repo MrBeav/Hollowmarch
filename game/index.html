@@ -14,6 +14,13 @@ p{margin:0;max-width:33em;color:var(--dim)}button,select,input{font:inherit;colo
 button{display:block;background:none;border:0;padding:9px 0;min-height:44px;text-align:left;font-size:22px;cursor:pointer;width:max-content;color:var(--ink)}button:hover,button:focus-visible{color:var(--fire);outline:none;text-shadow:0 0 22px #ff7a2a88}button:focus-visible{text-decoration:underline;text-underline-offset:6px}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 20px;margin:6px 0;font-size:16px;color:var(--dim)}dt{color:var(--ink);font-weight:700}dd{margin:0}
 .set{display:grid;grid-template-columns:170px 220px;gap:8px 16px;align-items:center}select{background:#1d1713;border:1px solid #4d3d30;padding:8px;min-height:40px}input[type=range]{accent-color:var(--fire);width:100%}
+#intro{position:fixed;inset:0;z-index:9;background:#0b0807;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(34px,5vh);cursor:pointer;transition:opacity .5s}#intro.out{opacity:0;pointer-events:none}
+#intro *{animation-play-state:paused}#intro.go *{animation-play-state:running}
+#disc{position:relative;width:min(300px,46vh);aspect-ratio:1;border-radius:50%;background:#e0a04a;overflow:hidden;box-shadow:0 0 0 min(8px,1.2vh) #efe4d2,0 0 120px #ff7a2a40;animation:in-disc .55s cubic-bezier(.2,1.5,.4,1) both}
+#beav{position:absolute;left:8%;top:14%;width:84%;transform-origin:50% 100%;animation:in-beav .75s .38s cubic-bezier(.25,1.45,.45,1) both,nod .5s 2.35s ease-in-out}#beav img{display:block;width:100%;height:auto}
+#beav b{position:absolute;border-radius:50%;background:#a98b78;border:min(3px,.45vh) solid #4a352a;border-bottom-width:min(5px,.75vh);transform-origin:50% 0;animation:blink .2s 1.3s ease-in-out both,blink .2s 1.58s ease-in-out,blink .2s 2.75s ease-in-out}
+#intro p{font-size:clamp(28px,4.6vw,54px);line-height:1.1;font-weight:700;color:var(--ink);max-width:none;text-align:center;animation:in-name .5s .95s ease-out both}
+@keyframes in-disc{from{transform:scale(0)}}@keyframes in-beav{from{transform:translateY(105%)}}@keyframes in-name{from{opacity:0;transform:translateY(22px)}}@keyframes blink{0%,100%{transform:scaleY(0)}40%,60%{transform:scaleY(1)}}@keyframes nod{30%{transform:rotate(-5deg)}70%{transform:rotate(4deg)}}
 #studio{position:absolute;right:30px;bottom:26px;display:flex;align-items:center;gap:14px;font-size:16px;line-height:1.2;color:var(--dim)}#studio strong{display:block;font-size:21px;color:var(--ink)}#studio img{display:block}
 #load i{display:block;height:3px;width:min(420px,70vw);background:#33271e}#load i b{display:block;height:100%;width:0;background:var(--fire)}
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 4px #000}
@@ -28,10 +35,20 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 20px;margin:6px 0;
 #msg{position:absolute;left:50%;top:27%;transform:translateX(-50%);font:600 clamp(34px,5vw,62px)/1.05 "Grenze Gotisch";text-align:center;opacity:0;transition:opacity .7s;width:90vw}#log{position:absolute;left:30px;bottom:150px;font-size:16px;color:var(--ink)}#log div{animation:lg 5s forwards}@keyframes lg{75%{opacity:1}to{opacity:0}}
 .dmg{position:absolute;font:700 23px "Alegreya Sans";animation:dm .8s forwards;color:#ffe2b0}.dmg.crit{font-size:34px;color:var(--fire)}@keyframes dm{to{transform:translateY(-54px);opacity:0}}#fps{position:absolute;right:30px;top:222px;font-size:14px;color:var(--dim);text-align:right;white-space:pre}
 #perk{background:#090706c9;align-items:center;text-align:center}#cards{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}#cards button{width:250px;min-height:190px;padding:22px;background:#1b1511;border:1px solid #5a4636;text-align:center;font-size:17px;color:var(--dim);white-space:normal}#cards button strong{display:block;font:600 30px/1.05 "Grenze Gotisch";color:var(--ink);margin-bottom:10px}#cards button:hover,#cards button:focus-visible{border-color:var(--fire);background:#291c13;text-decoration:none}
-@media(prefers-reduced-motion:reduce){.dmg,#log div{animation-timing-function:steps(1,end)}}
+@media(prefers-reduced-motion:reduce){.dmg,#log div{animation-timing-function:steps(1,end)}#beav,#disc,#beav b{animation:none!important}#beav b{display:none}#intro p{animation:none!important}}
 @media(max-width:760px){#goal{max-width:46vw}#map{width:120px;height:120px}#fps{top:150px}#bars{left:16px;bottom:16px}#belt{right:16px;bottom:16px;gap:6px}}
 </style></head><body>
 <canvas id="c"></canvas>
+<div id="intro"><div id="disc"><div id="beav"><img src="./beaver.png" alt="" width="420" height="477"><b style="left:33.3%;top:26.2%;width:17.4%;height:15.4%"></b><b style="left:73.2%;top:25.6%;width:18.2%;height:15.2%"></b></div></div><p>Bucktooth Beaver Games</p></div>
+<script>
+// Studio intro. It starts once the picture is ready; heavy loading waits for the entrance to finish (window.introIn) so it stays smooth.
+{ const el = document.getElementById('intro'), pic = el.querySelector('img'), skip = new URLSearchParams(location.search).has('test'); let end;
+  const done = e => { if (!el.isConnected || el.className.includes('out')) return; e?.preventDefault?.(); clearTimeout(end); el.classList.add('out'); setTimeout(() => el.remove(), 520); entered(); };
+  let entered; window.introIn = new Promise(r => entered = r);
+  if (skip) { el.remove(); entered(); }
+  else { const go = () => { if (el.className) return; el.classList.add('go'); setTimeout(entered, 1900); end = setTimeout(done, 3900); }; pic.decode().then(go, go); setTimeout(go, 1500);
+    addEventListener('keydown', function k(e) { if (!el.isConnected) return removeEventListener('keydown', k, true); done(e); }, true); el.addEventListener('pointerdown', done); } }
+</script>
 <div id="hud" hidden><div id="x"></div><div id="goal"><strong></strong><span></span></div><div id="foe" hidden><span></span><div class="bar" style="--c:var(--blood)"><b></b></div></div>
 <canvas id="map" width="380" height="380"></canvas><div id="fps"></div><div id="msg"></div><div id="ask"></div><div id="log"></div><div id="nums"></div>
 <div id="bars"><div id="stat"></div><div class="bar hp" style="--c:var(--blood)"><b></b><span></span></div><div class="bar" style="--c:var(--moss)"><b></b></div><div class="bar" style="--c:var(--ice)"><b></b></div></div>
