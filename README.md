@@ -28,6 +28,7 @@ The game is built on [Three.js](https://threejs.org) (WebGL 2). The dungeon, sto
 | Left mouse | Swing; hold for a heavy blow |
 | Right mouse | Block; time it late to parry |
 | F / Q / E | Firebolt / potion / interact |
+| V | Look over your sword |
 | P or Esc | Pause |
 
 Gamepads work too.
@@ -53,6 +54,9 @@ GitHub Pages serves the `main` branch, so every push to `main` updates the live 
 | `game/index.html` | Page, menus and HUD |
 | `game/main.js` | Game loop, player, combat, enemy AI, loot, quality presets |
 | `game/world.js` | Dungeon generator, architecture, props and baked lighting |
+| `game/idle.js` | What enemies do when unaware of you: idle clips, wandering, talking, taunts |
+| `game/hands.js` | First-person hand animations: drinking, opening, praying, fidgets |
+| `game/camp.js` | The camp fire on the title screen |
 | `game/actors.js` | Enemy models, stats and animation, the torch |
 | `game/arms.js` | The player's arms: grip, elbow solving, cuts, lost fingers and a lost hand |
 | `game/spaces.js` | Height map, hand-made rooms, stairs, pits, water, traps and secret rooms. New rooms are drawn as letters in `PIECES` |
