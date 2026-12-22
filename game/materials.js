@@ -39,12 +39,13 @@ const SURF = /* glsl */`
  #endif
  vec3 alb=gA.rgb;
  #ifdef SKIN
- { int wi=int(texture2D(uWid,vT).r*255./16.+.5); vec2 c=uCut[clamp(wi,0,15)]; vec3 w=texture2D(uWnd,vT).rgb; float op=c.x*step(1.,float(wi)),core=smoothstep(.3,.72,w.b)*op,br=smoothstep(.02,.25,w.b)*op;
-   vec2 e=vec2(1./2048.,0.); gDet+=-vec2(texture2D(uWnd,vT+e).r-texture2D(uWnd,vT-e).r,texture2D(uWnd,vT+e.yx).r-texture2D(uWnd,vT-e.yx).r)*2.2*op;
+ { int wi=int(texture2D(uWid,vT).r*255./16.+.5); vec2 c=uCut[clamp(wi,0,15)]; int fi=int(vSk.x*8.+.5); float lost=uLost[clamp(fi,0,7)];
+   if(c.x*step(1.,float(wi))+lost+uStump>.001){ vec3 w=textureGrad(uWnd,vT,gDx,gDy).rgb; float op=c.x*step(1.,float(wi)),core=smoothstep(.3,.72,w.b)*op,br=smoothstep(.02,.25,w.b)*op;
+   vec2 e=vec2(1./2048.,0.); gDet+=-vec2(textureGrad(uWnd,vT+e,gDx,gDy).r-textureGrad(uWnd,vT-e,gDx,gDy).r,textureGrad(uWnd,vT+e.yx,gDx,gDy).r-textureGrad(uWnd,vT-e.yx,gDx,gDy).r)*2.2*op;
    float grain=ns(vT*900.)*.5+ns(vT*260.)*.5; gBlood=smoothstep(1.02-op,1.3-op,w.g+.25*grain*step(.02,w.g))*step(.01,op); gBloodR=mix(.2,.62,c.y);
    alb=mix(alb,alb*vec3(.66,.36,.44),br*.8*(1.-c.y*.4)); alb=mix(alb,mix(vec3(.17,.006,.005),vec3(.075,.018,.012),c.y),gBlood*(.94-.25*c.y*grain)); alb=mix(alb,mix(vec3(.30,.03,.025),vec3(.035,.004,.004),smoothstep(.45,.95,core)),core*.9);
-   int fi=int(vSk.x*8.+.5); float nub=uLost[clamp(fi,0,7)]*smoothstep(.04,.35,vSk.y+.12*grain); float sk=uStump*smoothstep(.15,.85,vSk.z+.35*(grain-.5)); float raw=max(nub,sk);
-   alb=mix(alb,mix(vec3(.20,.012,.010),vec3(.07,.006,.006),grain),raw*.95); gBlood=max(gBlood,raw); gB.b=mix(gB.b,gBloodR,gBlood*.95); }
+   float nub=lost*smoothstep(.04,.35,vSk.y+.12*grain); float sk=uStump*smoothstep(.15,.85,vSk.z+.35*(grain-.5)); float raw=max(nub,sk);
+   alb=mix(alb,mix(vec3(.20,.012,.010),vec3(.07,.006,.006),grain),raw*.95); gBlood=max(gBlood,raw); gB.b=mix(gB.b,gBloodR,gBlood*.95); } }
  #endif
  #ifdef WORLD
   float mac=nt(vWP.xz*.31+vWP.y*.27)*.6+nt(vWP.zx*.93+vWP.y*.8)*.4; alb*=uWall*mix(.68,1.22,mac)*(vWP.y<-.4?exp((vWP.y+.4)*.42):1.);

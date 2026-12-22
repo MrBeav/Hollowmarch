@@ -1,6 +1,7 @@
 // Loads scanned materials and gear (Poly Haven, CC0). Everything else in the game is still generated in code.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { EXT } from './materials.js';
 export const GEAR = {}; // name -> [{ m: material key, g: geometry }]
 export const ARM = {}; // the player's arm: header, buffers and wound maps
@@ -8,7 +9,7 @@ export const FOE = {}, LOW = {}; // LOW: light version for shadows and distance
 // // sculpted skeleton: one entry per bone, plus simulated cloth
 const MATS = ['corroded', 'rust', 'leather', 'linen', 'hessian', 'branch'], MODELS = ['estoc', 'mace', 'warhammer', 'shield'];
 export async function loadAssets(aniso, onStep) {
-  const T = new THREE.TextureLoader(), G = new GLTFLoader(), at = p => new URL('./assets/' + p, import.meta.url).href; let done = 0, total = 0;
+  const T = new THREE.TextureLoader(), G = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), at = p => new URL('./assets/' + p, import.meta.url).href; let done = 0, total = 0;
   const track = p => { total++; return p.then(r => { onStep(++done / total); return r; }); };
   const set = async (path, tile) => { const [c, n, r] = await Promise.all(['c', 'n', 'r'].map(s => track(T.loadAsync(at(`${path}_${s}.webp`)))));
     for (const t of [c, n, r]) { t.anisotropy = aniso; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = tile; } c.colorSpace = THREE.SRGBColorSpace; return { c, n, r, flip: tile ? 1 : -1 }; };
