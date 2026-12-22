@@ -23,7 +23,6 @@ def tri(o):
     me=o.data;me.calc_loop_triangles();lt=me.loop_triangles;return np.array([t.vertices for t in lt]),np.array([t.loops for t in lt])
 def lap(o,k,f=.5):apply(o,('SMOOTH',dict(iterations=k,factor=f)))
 S=D.objects['shirt'];T=D.objects['trousers'];K=D.objects['cowl'];[apply(q,('SMOOTH',dict(iterations=2)),('SUBSURF',dict(levels=1))) for q in(S,T,K)]
-for v,n_ in zip(K.data.vertices,[v.normal.copy() for v in K.data.vertices]):v.co+=n_*(.011 if n_.z>-.2 else 0)*(1 if n_.dot(V((v.co.x,v.co.y+.01,.12)))>0 else -1)
 def bvh(o):me=o.data;return BVHTree.FromPolygons([v.co for v in me.vertices],[p.vertices for p in me.polygons])
 Sb=bvh(S)
 def hit(a,z,off=0):
@@ -88,9 +87,10 @@ for _ in range(6):R_=np.maximum((np.roll(R_,1)+2*R_+np.roll(R_,-1))/4,R_-.002)
 P=np.array([.028,-.005,1.215])+U_*R_[:,None]
 for i in range(N):
     t=V(P[(i+1)%N]-P[i-1]).normalized();o=V(U_[i]);sd=t.cross(o).normalized();on=sd.cross(t).normalized();on=on if on.dot(o)>0 else -on
-    for w,e in((-.0165,.001),(-.0165,.0052),(-.014,.0066),(.014,.0066),(.0165,.0052),(.0165,.001)):vs.append(V(P[i])+sd*w+on*e)
-newmesh('leather_strap',vs,[(i*6+j,((i+1)%N)*6+j,((i+1)%N)*6+j+1,i*6+j+1) for i in range(N) for j in range(5)])
-i=int(N*.36);t=V(P[i+1]-P[i-1]).normalized();o=V(U_[i]);bpy.ops.mesh.primitive_torus_add(major_radius=.022,minor_radius=.0027,major_segments=4,minor_segments=8);u=C.object;u.data.transform(mathutils.Matrix.Rotation(math.pi/4,4,'Z'));u.name='metal_s';q=mathutils.Matrix((t.cross(o),t,o)).transposed().to_4x4();u.matrix_world=mathutils.Matrix.Translation(V(P[i])+o*.0085)@q;sel(u);bpy.ops.object.transform_apply(location=True,rotation=True,scale=True);u.data.shade_smooth()
+    for w,e in((-.0165,.001),(-.0165,.0085),(-.014,.0105),(.014,.0105),(.0165,.0085),(.0165,.001)):vs.append(V(P[i])+sd*w+on*e)
+Kb=bvh(K);under=[Kb.ray_cast(V(P[i])-V(U_[i])*.03,V(U_[i]),.075)[0] is not None for i in range(N)]
+newmesh('leather_strap',vs,[(i*6+j,((i+1)%N)*6+j,((i+1)%N)*6+j+1,i*6+j+1) for i in range(N) if not (under[i] and under[(i+1)%N]) for j in range(5)])
+i=int(N*.36);t=V(P[i+1]-P[i-1]).normalized();o=V(U_[i]);bpy.ops.mesh.primitive_torus_add(major_radius=.022,minor_radius=.0027,major_segments=4,minor_segments=8);u=C.object;u.data.transform(mathutils.Matrix.Rotation(math.pi/4,4,'Z'));u.name='metal_s';q=mathutils.Matrix((t.cross(o),t,o)).transposed().to_4x4();u.matrix_world=mathutils.Matrix.Translation(V(P[i])+o*.0125)@q;sel(u);bpy.ops.object.transform_apply(location=True,rotation=True,scale=True);u.data.shade_smooth()
 # ---- bones and automatic weights on the bare body
 b=np.load('base.npz');Bv,Bf=b['V1'].astype(float),b['F1'];man=mesh('man',Bv,Bf)
 BN=['pelvis','spine','chest','neck','uL','uR','tL','sL','fL','oL','tR','sR','fR','oR'];PAR=[-1,0,1,2,2,2,0,6,7,8,0,10,11,12]
@@ -156,10 +156,11 @@ def cloth(base,grime):
         q=(.30+.70*g**1.25)*(.90+.10*nz(p,1.3));c=np.repeat(q[:,None],4,1);k=np.clip(grime(p)*(.75+.4*nz(p,2.3,1.)),0,1)[:,None];c[:,:3]=c[:,:3]*(1-k)+c[:,:3]*np.array(base)*k;c[:,3]=1;return c
     return f
 def dec(o,r):apply(o,('DECIMATE',dict(ratio=r)));o.data.shade_smooth()
-p=pts(S);F,_=tri(S);w=smoothW(nearW(p),F,len(p),10);w=hem(p,w);k=np.exp(-((p[:,2]-.985)/.024)**2)[:,None]*(np.hypot(p[:,0],p[:,1])<.21)[:,None];g_=np.zeros_like(w);g_[:,0]=1;w=w*(1-k)+g_*k;Sw=(cKDTree(p),w)
-add('shirt',S,w,5.,cloth((.42,.33,.25),lambda p:ss(.86,.72,p[:,2])*.9+ss(1.02,.97,p[:,2])*ss(.93,.96,p[:,2])*.7+.22))
-p=pts(T);F,_=tri(T);w=smoothW(nearW(p),F,len(p),8);add('trousers',T,w,4.,cloth((.55,.45,.36),lambda p:ss(.62,.46,p[:,2])*ss(.40,.46,p[:,2])*.9+.2))
-p=pts(K);w=nearW(p,8,Sw);k=ss(1.41,1.47,p[:,2])[:,None]*.6;g_=np.zeros_like(w);g_[:,3]=1;w=w*(1-k)+g_*k;add('cowl',K,w,4.,cloth((.5,.4,.35),lambda p:0*p[:,2]+.25))
+p=pts(T);F,_=tri(T);w=smoothW(nearW(p),F,len(p),8);Tw_=(p,w);TW=(cKDTree(p),w)
+p=pts(S);F,_=tri(S);w=smoothW(nearW(p),F,len(p),10);h_=smoothW(nearW(p,14,TW),F,len(p),14);k=ss(.965,.865,p[:,2])[:,None]*(np.hypot(p[:,0],p[:,1])<.24)[:,None];w=w*(1-k)+h_*k;k=np.exp(-((p[:,2]-.985)/.024)**2)[:,None]*(np.hypot(p[:,0],p[:,1])<.21)[:,None];g_=np.zeros_like(w);g_[:,0]=1;w=w*(1-k)+g_*k;Sw=(cKDTree(p),w)
+add('shirt',S,w,6.,cloth((.42,.33,.25),lambda p:ss(.86,.72,p[:,2])*.9+ss(1.02,.97,p[:,2])*ss(.93,.96,p[:,2])*.7+.22))
+p,w=Tw_;add('trousers',T,w,8.,cloth((.55,.45,.36),lambda p:ss(.62,.46,p[:,2])*ss(.40,.46,p[:,2])*.9+.2))
+p=pts(K);w=nearW(p,8,Sw);k=ss(1.41,1.47,p[:,2])[:,None]*.6;g_=np.zeros_like(w);g_[:,3]=1;w=w*(1-k)+g_*k;add('cowl',K,w,9.,cloth((.5,.4,.35),lambda p:0*p[:,2]+.25))
 mud=lambda p:np.clip(ss(.13,.02,p[:,2])*1.0+ss(.34,.1,p[:,2])*.35,0,1)
 def leather(dark=1.):
     def f(p,n_,g):
@@ -173,7 +174,9 @@ for o in allm:
     elif n_.startswith('metal') and n_[5] in 'LR':add('metal',o,bootW(pts(o)),'box',lambda p,n_,g:np.ones((len(p),4)))
     elif n_ in('belt','belt_end') or n_[:9] in('leather_p','leather_v') or n_ in('metal_b1','metal_b2','metal_p'):
         q=pts(o);w=np.zeros((len(q),len(BN)));w[:,0]=1
-        if n_=='belt_end':w=hem(q,w)
+        if n_[:9]=='leather_v':w[:,0]=.55;w[:,ix('tL')]=.45
+        if n_[:9]=='leather_p' or n_=='metal_p':f_=.12+.45*ss(1.0,.86,q[:,2]);w[:,0]=1-f_;w[:,ix('tR')]=f_
+        if n_=='belt_end':k=ss(.975,.93,q[:,2])[:,None];w=w*(1-k)+nearW(q,10,Sw)*k
         add('metal' if n_[0]=='m' else 'leather',o,w,'box',leather(.75 if n_.startswith('belt') else 1.) if n_[0]!='m' else (lambda p,n_,g:np.ones((len(p),4))))
     elif n_ in('leather_strap','metal_s'):add('leather' if n_[0]=='l' else 'metal',o,nearW(pts(o),12,Sw),'box',leather(.7) if n_[0]=='l' else (lambda p,n_,g:np.ones((len(p),4))))
 # neck stub, and a head in a hood for the shadow only

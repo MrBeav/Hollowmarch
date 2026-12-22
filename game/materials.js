@@ -91,7 +91,13 @@ const LIGHT = /* glsl */`
   #ifdef VM
    reflectedLight.directDiffuse*=.055; reflectedLight.directSpecular*=.06;
   #else
-   { float mx=max(reflectedLight.directDiffuse.r,max(reflectedLight.directDiffuse.g,reflectedLight.directDiffuse.b)); reflectedLight.directDiffuse/=1.+mx*.45; } // the eye adapts to stone right beside the flame
+   { float mx=max(reflectedLight.directDiffuse.r,max(reflectedLight.directDiffuse.g,reflectedLight.directDiffuse.b)); 
+    #ifdef BODY
+     reflectedLight.directDiffuse/=1.+mx*1.5; reflectedLight.directSpecular*=.22;
+    #else
+     reflectedLight.directDiffuse/=1.+mx*.45;
+    #endif
+   } // the eye adapts to stone right beside the flame
   #endif
   vec3 dP=c1.xyz-vWP; float d2=dot(dP,dP),dm=dot(c1.xz-vWP.xz,c1.xz-vWP.xz)+pow(c1.y-1.5,2.);
   float fl=.9+.13*ns(vec2(uTime*7.,floor(c1.x*.5)+floor(c1.z*.5)*17.))+.05*sin(uTime*19.+c1.x); fl=mix(fl,1.,smoothstep(5.,9.,c1.y)); // moonlight does not flicker

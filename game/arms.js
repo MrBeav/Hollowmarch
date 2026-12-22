@@ -16,8 +16,8 @@ export class Arm {
     const h = ARM.h, flip = side > 0, m = v => new V3(flip ? -v[0] : v[0], v[1], v[2]), ax = v => flip ? new V3(v[0], -v[1], -v[2]) : new V3(...v);
     this.side = side; this.cam = cam; this.group = new THREE.Group(); cam.add(this.group);
     this.u = { uWnd: { value: ARM.wound }, uWid: { value: ARM.id }, uCut: { value: Array.from({ length: 16 }, () => new THREE.Vector2()) }, uLost: { value: new Float32Array(8) }, uStump: { value: 0 } };
-    const skin = surf('skin', { vm: 1, skin: this.u }), gore = surf('leather', { plain: .2, vm: 1, vc: 1 }), linen = surf('linen', { vm: 1, vc: 1, side: THREE.DoubleSide }), cord = surf('leather', { vm: 1, vc: 1 });
-    this.mats = { fore: skin, hand: skin, stump: gore, handcap: gore, bandage: linen, sleeve: linen, cord };
+    const skin = surf('skin', { vm: 1, skin: this.u }), gore = surf('leather', { plain: .2, vm: 1, vc: 1 }), linen = surf('linen', { vm: 1, vc: 1, side: THREE.DoubleSide }), cord = surf('leather', { vm: 1, vc: 1 }), sleeve = surf('linen', { vm: 1, vc: 1, side: THREE.DoubleSide }); sleeve.color.setRGB(1.45, 1.36, 1.2);
+    this.mats = { fore: skin, hand: skin, stump: gore, handcap: gore, bandage: linen, sleeve, cord };
     this.heads = h.heads.map(m); this.bones = h.bones.map(n => { const b = new THREE.Bone(); b.name = n; return b; }); this.b = Object.fromEntries(h.bones.map((n, i) => [n, this.bones[i]]));
     this.bones.forEach((b, i) => { const p = h.parents[i]; if (p < 0) { b.position.copy(this.heads[i]); this.group.add(b); } else { b.position.copy(this.heads[i]).sub(this.heads[p]); this.bones[p].add(b); } });
     this.group.updateMatrixWorld(true); const inv = this.bones.map((b, i) => new M4().makeTranslation(-this.heads[i].x, -this.heads[i].y, -this.heads[i].z)); this.sk = new THREE.Skeleton(this.bones, inv); this.m = {};
