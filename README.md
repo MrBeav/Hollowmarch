@@ -17,7 +17,7 @@ Open the link in Chrome or Edge on a PC with a graphics card, and click **Enter 
 
 You are the lamplighter of Hollowmarch. One night the castle bell rings once, every light goes out, and the castle sinks into the ground. The guards who went down never came back, so you take your torch and follow them.
 
-The game is built on [Three.js](https://threejs.org) (WebGL 2). The dungeon, stone textures and sound are generated in code. Weapons, shields, leather, cloth and rusted metal are scanned assets; see [CREDITS.md](CREDITS.md).
+The game is built on [Three.js](https://threejs.org) (WebGL 2). The dungeon layout, architecture and sound are generated in code. Stone, timber, weapons, shields, leather, cloth and rusted metal are scanned assets; see [CREDITS.md](CREDITS.md).
 
 ## Controls
 
@@ -65,7 +65,9 @@ GitHub Pages serves the `main` branch, so every push to `main` updates the live 
 | `game/chest.js` | Treasure chest: lock, lid, coins |
 | `game/weapons.js` | Five sword shapes in five makes |
 | `game/combat.js` | Marks on stone, chips, blade trails, warning flashes, fire rings |
-| `game/textures.js` | Texture generator, up to 4096×4096 |
+| `game/vault.js` | Vaulted ceilings, ribs and skylights |
+| `game/props.js` | Cells, cages, tombs, braziers and other furniture |
+| `game/textures.js` | Packs the scanned stone (4K walls and floors on Ultra) and generates the rest |
 | `game/materials.js` | Surface shader: parallax, puddles, torch shadows |
 | `game/assets.js` | Loads the scanned gear and materials in `game/assets/` |
 | `game/assets/foe/` | Sculpted skeleton, cloth and armour, plus a light version for shadows and distance |

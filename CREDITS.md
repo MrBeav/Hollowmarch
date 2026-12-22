@@ -6,6 +6,7 @@ These assets are from [Poly Haven](https://polyhaven.com), released under CC0 (p
 
 - **Models:** Kite Shield, Antique Estoc, Ornate Medieval Mace, Ornate War Hammer, Treasure Chest
 - **Materials:** Rusty Metal 04, Rust Coarse 01, Brown Leather, Rough Linen, Hessian 230, Rough Wood, Roof Slates 02, White Plaster Rough 01
+- **Dungeon stone and timber** (recoloured for this game by `tools/stone-bake.py`): Rough Block Wall, Japanese Stone Wall, Mossy Cobblestone, Castle Brick 01, Medieval Blocks 03, Rock Surface, Medieval Wood
 
 **Player's arms:** cut from the realistic male body in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by Blender Studio, released under CC0. The rig, grip, 4K skin, hair, wounds and clothing were made for this game.
 
