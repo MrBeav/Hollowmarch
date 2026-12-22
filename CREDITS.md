@@ -5,7 +5,7 @@ Created by Bucktooth Beaver Games.
 These assets are from [Poly Haven](https://polyhaven.com), released under CC0 (public domain):
 
 - **Models:** Kite Shield, Antique Estoc, Ornate Medieval Mace, Ornate War Hammer, Treasure Chest
-- **Materials:** Rusty Metal 04, Rust Coarse 01, Brown Leather, Rough Linen, Hessian 230, Rough Wood
+- **Materials:** Rusty Metal 04, Rust Coarse 01, Brown Leather, Rough Linen, Hessian 230, Rough Wood, Roof Slates 02, White Plaster Rough 01
 
 **Player's arms:** cut from the realistic male body in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by Blender Studio, released under CC0. The rig, grip, 4K skin, hair, wounds and clothing were made for this game.
 

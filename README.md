@@ -15,6 +15,8 @@ Open the link in Chrome or Edge on a PC with a graphics card, and click **Enter 
 
 ## About
 
+You are the lamplighter of Hollowmarch. One night the castle bell rings once, every light goes out, and the castle sinks into the ground. The guards who went down never came back, so you take your torch and follow them.
+
 The game is built on [Three.js](https://threejs.org) (WebGL 2). The dungeon, stone textures and sound are generated in code. Weapons, shields, leather, cloth and rusted metal are scanned assets; see [CREDITS.md](CREDITS.md).
 
 ## Controls
