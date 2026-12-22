@@ -2,17 +2,16 @@
 
 A first-person dungeon crawler for PC. Explore generated crypts by torchlight, hunt each floor's Keybearer, unlock the great door and face Orrun, the Horned Warden.
 
-It runs in the browser on [Three.js](https://threejs.org) (WebGL 2). Every texture, model and sound is generated in code, so there are no asset files.
+## [Play it now](https://mrbeav.github.io/Hollowmarch/)
 
-## Run it
+Open the link in Chrome or Edge on a PC with a graphics card, and click **Enter the dungeon**. There is nothing to install. Your run is saved in that browser at the start of each floor.
 
-You need [Node.js](https://nodejs.org) 18 or later, and an internet connection because Three.js loads from a CDN.
+- **Quality:** Settings has Low, Medium, High and Ultra. Ultra is meant for powerful cards. It adds 4K textures, live torch shadows and puddle reflections.
+- **Running slowly?** Check that hardware acceleration is on in your browser, then choose a lower quality. **Hold 60 fps** lowers the resolution for you when needed.
 
-```
-npm start
-```
+## About
 
-Then open http://localhost:5173 in Chrome or Edge with hardware acceleration on. There is nothing to install or build.
+The game is built on [Three.js](https://threejs.org) (WebGL 2). Every texture, model and sound is generated in code, so there are no asset files.
 
 ## Controls
 
@@ -26,6 +25,20 @@ Then open http://localhost:5173 in Chrome or Edge with hardware acceleration on.
 | P or Esc | Pause |
 
 Gamepads work too.
+
+## Run it on your own PC
+
+You need [Node.js](https://nodejs.org) 18 or later, and an internet connection because Three.js loads from a CDN. In this folder:
+
+```
+npm start
+```
+
+Then open http://localhost:5173. There is no build step.
+
+## Updating the live game
+
+GitHub Pages serves the `main` branch, so every push to `main` updates the live game, usually within a few minutes. `index.html` in the top folder only forwards visitors to `game/`.
 
 ## Code
 
