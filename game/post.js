@@ -94,7 +94,7 @@ export class Post {
     this.up = mk(/* glsl */`uniform sampler2D t;uniform vec2 px;void main(){vec3 c=vec3(0);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)c+=texture2D(t,vUv+vec2(x,y)*px).rgb*(2.-abs(float(x)))*(2.-abs(float(y)));gl_FragColor=vec4(c/16.*.82,1.);}`, { t:u(null), px:u(new THREE.Vector2()) });
     this.up.blending = THREE.AdditiveBlending;
     this.fin = mk(/* glsl */`uniform sampler2D t,tB;uniform vec2 px;uniform float uTime,uHurt,uLow,uExp,uSharp,uFade;
-      vec3 aces(vec3 x){x*=.62;mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=a*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081);return clamp(b*x,0.,1.);}
+      vec3 aces(vec3 x){x*=.72;mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=a*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081);return clamp(b*x,0.,1.);}
       vec3 tm(vec2 u){return aces((texture2D(t,u).rgb+texture2D(tB,u).rgb*.10)*uExp);}
       void main(){vec2 c=vUv-.5;float r=dot(c,c);vec3 o=tm(vUv);
        vec2 ca=c*r*.006*(1.+uHurt*5.);o.r=tm(vUv+ca).r;o.b=tm(vUv-ca).b;
