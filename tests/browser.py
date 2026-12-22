@@ -15,6 +15,7 @@ def run(fn,w=960,h=540,q=1,tex=512,small=256):
         def r(route):
             u=route.request.url
             if 'three@0.180.0' in u: route.fulfill(path='node_modules/three/'+u.split('three@0.180.0/')[1],content_type='text/javascript')
+            elif 'rapier3d-compat' in u: route.fulfill(path='node_modules/@dimforge/rapier3d-compat/'+u.split('compat@0.21.0/')[1],content_type='text/javascript')
             else: route.abort()
         pg.route('https://**',r)
         if small: # these machines have no graphics card, so hold small copies of the scanned textures

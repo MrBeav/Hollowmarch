@@ -2,13 +2,13 @@
 // and light read from a baked grid, so a hundred torches cost the same as one.
 import * as THREE from 'three';
 const speck = () => { const d = new Uint8Array(65536); let s = 77; for (let i = 0; i < d.length; i++) { s = Math.imul(s ^ s >>> 15, s | 1); s ^= s + Math.imul(s ^ s >>> 7, s | 61); d[i] = Math.imul(s ^ i * 2654435761, 1597334677) >>> 24; } const t = new THREE.DataTexture(d, 256, 256, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
-export const U = { uNz:{value:speck()}, uL0:{value:null}, uL1:{value:null}, uL2:{value:null}, uGI:{value:1}, uTime:{value:0}, uWall:{value:new THREE.Color(1,1,1)}, uWet:{value:.5}, uPom:{value:1}, uDet:{value:0}, uPsh:{value:0}, uT1:{value:new THREE.Vector4()}, uT2:{value:new THREE.Vector4()}, uT3:{value:new THREE.Vector4()} };
+export const U = { uNz:{value:speck()}, uL0:{value:null}, uL1:{value:null}, uL2:{value:null}, uGD:{value:null}, uLB:{value:1}, uGI:{value:1}, uTime:{value:0}, uWall:{value:new THREE.Color(1,1,1)}, uWet:{value:.5}, uPom:{value:1}, uDet:{value:0}, uPsh:{value:0}, uT1:{value:new THREE.Vector4()}, uT2:{value:new THREE.Vector4()}, uT3:{value:new THREE.Vector4()} };
 export const EXT = {}; // scanned materials and gear, filled in by assets.js
 export let TEX = null; const live = new Set(); // swap textures under every material without rebuilding them
 export const setTex = t => { const old = TEX; TEX = t; for (const m of live) { m.own.uA.value = t[m.tex].a; m.own.uB.value = t[m.tex].b; if (m.own.uDA) { m.own.uDA.value = t.carved.a; m.own.uDB.value = t.carved.b; } } if (old) for (const k in old) old[k].rt.dispose(); };
 const VH = `varying vec2 vT; varying vec3 vWP;`;
 const FH = /* glsl */`varying vec2 vT; varying vec3 vWP;
-uniform sampler2D uA,uB,uL0,uL1,uL2; uniform float uGI,uTime,uWet,uPom,uDepth,uRust; uniform vec3 uWall; uniform float uDet,uPsh; uniform sampler2D uDA,uDB,uC; uniform float uFlip; float gMet=0.; uniform vec4 uT1,uT2,uT3; vec2 gDx,gDy,gDet=vec2(0);
+uniform sampler2D uA,uB,uL0,uL1,uL2,uGD; uniform float uLB,uGI,uTime,uWet,uPom,uDepth,uRust; uniform vec3 uWall; uniform float uDet,uPsh; uniform sampler2D uDA,uDB,uC; uniform float uFlip; float gMet=0.; uniform vec4 uT1,uT2,uT3; vec2 gDx,gDy,gDet=vec2(0);
 float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
 uniform sampler2D uNz; float nt(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return textureLod(uNz,(i+f+.5)/256.,0.).r;} // the same blotches as ns, from a small texture
@@ -19,7 +19,7 @@ mat3 cot(vec3 N,vec3 p,vec2 uv){vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(uv),d=dFdy(
 vec2 gUv; vec4 gA,gB; float gWater=0.; mat3 gTB; vec4 gAmb;
 `;
 const SURF = /* glsl */`
- { vec3 N0=normalize(vNormal)*(gl_FrontFacing?1.:-1.); gTB=cot(N0,-vViewPosition,vT); gUv=vT; vec2 ddx=dFdx(vT),ddy=dFdy(vT);
+ { vec3 N0=normalize(vNormal)*(gl_FrontFacing?1.:-1.); gTB=cot(N0,-vViewPosition,vT); gUv=vT; vec2 ddx=dFdx(vT)*uLB,ddy=dFdy(vT)*uLB;
  #ifdef POM
   float vd=length(vViewPosition), fade=(1.-smoothstep(7.,13.,vd))*uPom;
   if(fade>.01){ vec3 V=normalize(normalize(vViewPosition)*gTB); float nl=mix(26.,9.,clamp(abs(V.z),0.,1.))*mix(1.,.45,smoothstep(3.,12.,vd));
@@ -95,7 +95,8 @@ const LIGHT = /* glsl */`
    { float nl=dot(normal,normalize((viewMatrix*vec4(dP,0.)).xyz)); reflectedLight.directDiffuse+=diffuseColor.rgb*bl.color*vec3(.16,.035,.015)*smoothstep(-.35,.05,nl)*(1.-smoothstep(.05,.45,nl)); } // light bleeding through skin at the shadow line
   #endif
   float up=.72+.28*gN.y*.5; float cor=mix(.35,1.,smoothstep(.1,.75,gAmb.a));
-  irradiance+=(gAmb.rgb+col*(1.-w)*.45)*cor*up; }`;
+  vec2 gb=vWP.xz*uGI; vec3 dyn=textureLod(uGD,gb+gN.xz*1.1*uGI,0.).rgb*.62+textureLod(uGD,gb+gN.xz*2.6*uGI,0.).rgb*.38; // light your torch and spells have thrown off the walls
+  gAmb.rgb+=dyn*.9; irradiance+=(gAmb.rgb+col*(1.-w)*.45)*cor*up; }`;
 // three.js works out every lamp for every pixel, even lamps that are off. Skip those
 const BEGIN = THREE.ShaderChunk.lights_fragment_begin.replace(/(getPointLightInfo[\s\S]*?)(RE_Direct\( directLight)/, '$1if ( directLight.visible ) $2') + '\n';
 export function surf(tex, o = {}) {

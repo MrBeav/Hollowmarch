@@ -8,5 +8,8 @@
     "start": "node serve.mjs",
     "test": "python3 tests/playthrough.py"
   },
-  "devDependencies": { "three": "0.180.0" }
+  "devDependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "0.180.0"
+  }
 }
