@@ -8,6 +8,8 @@ These assets are from [Poly Haven](https://polyhaven.com), released under CC0 (p
 - **Materials:** Rusty Metal 04, Rust Coarse 01, Brown Leather, Rough Linen, Hessian 230, Rough Wood, Roof Slates 02, White Plaster Rough 01
 - **Dungeon stone and timber** (recoloured for this game by `tools/stone-bake.py`): Rough Block Wall, Japanese Stone Wall, Mossy Cobblestone, Castle Brick 01, Medieval Blocks 03, Rock Surface, Medieval Wood
 
+**Player's body:** shaped on the same CC0 realistic male body as the arms (below). The clothes, boots, belt and rig were made for this game.
+
 **Player's arms:** cut from the realistic male body in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by Blender Studio, released under CC0. The rig, grip, 4K skin, hair, wounds and clothing were made for this game.
 
 **Skeleton anatomy:** the bone shapes come from [myo_sim](https://github.com/MyoHub/myo_sim) by the MyoHub contributors, under the Apache License 2.0. They have been modified: refined, re-posed, textured and re-rigged for this game. That project derives its models from OpenSim. Its leg model is under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) and credits Ajay Seth, Scott Delp et al., Chun Kwang Tan and Calder Robbins. A copy of the Apache licence is in `licenses/`.

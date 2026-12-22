@@ -58,6 +58,7 @@ GitHub Pages serves the `main` branch, so every push to `main` updates the live 
 | `game/hands.js` | First-person hand animations: drinking, opening, praying, fidgets |
 | `game/camp.js` | The camp fire on the title screen |
 | `game/actors.js` | Enemy models, stats and animation, the torch |
+| `game/body.js` | The player's body: walking legs, torso, torn and bloodied clothes, belt potions, slots for armour |
 | `game/arms.js` | The player's arms: grip, elbow solving, cuts, lost fingers and a lost hand |
 | `game/spaces.js` | Height map, hand-made rooms, stairs, pits, water, traps and secret rooms. New rooms are drawn as letters in `PIECES` |
 | `game/loading.js` | Screen between floors: tips, pictures, and preloading everything on the floor |
@@ -71,6 +72,7 @@ GitHub Pages serves the `main` branch, so every push to `main` updates the live 
 | `game/materials.js` | Surface shader: parallax, puddles, torch shadows |
 | `game/assets.js` | Loads the scanned gear and materials in `game/assets/` |
 | `game/assets/foe/` | Sculpted skeleton, cloth and armour, plus a light version for shadows and distance |
+| `game/assets/body/` | The player's body and clothes (built by `tools/blender/body/`) |
 | `game/assets/arms/` | Rigged arm, 4K skin and the wound map |
 | `tools/blender/` | Blender scripts that built them |
 | `game/post.js` | Fog, ambient occlusion, reflections, bloom and colour |
