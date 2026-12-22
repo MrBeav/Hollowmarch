@@ -18,6 +18,9 @@ mat3 cot(vec3 N,vec3 p,vec2 uv){vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(uv),d=dFdy(
 #ifdef SKIN
  uniform sampler2D uWnd,uWid; uniform vec2 uCut[16]; uniform float uLost[8],uStump; varying vec4 vSk; float gBlood=0.,gBloodR=.2;
 #endif
+#ifdef BODY
+ uniform vec4 uGash[10]; uniform float uDry[10]; varying vec3 vRs;
+#endif
 vec2 gUv; vec4 gA,gB; float gWater=0.; mat3 gTB; vec4 gAmb;
 `;
 const SURF = /* glsl */`
@@ -52,6 +55,11 @@ const SURF = /* glsl */`
    alb=mix(alb,alb*vec3(.66,.36,.44),br*.8*(1.-c.y*.4)); alb=mix(alb,mix(vec3(.17,.006,.005),vec3(.075,.018,.012),c.y),gBlood*(.94-.25*c.y*grain)); alb=mix(alb,mix(vec3(.30,.03,.025),vec3(.035,.004,.004),smoothstep(.45,.95,core)),core*.9);
    float nub=lost*smoothstep(.04,.35,vSk.y+.12*grain); float sk=uStump*smoothstep(.15,.85,vSk.z+.35*(grain-.5)); float raw=max(nub,sk);
    alb=mix(alb,mix(vec3(.20,.012,.010),vec3(.07,.006,.006),grain),raw*.95); gBlood=max(gBlood,raw); gB.b=mix(gB.b,gBloodR,gBlood*.95); } }
+ #endif
+ #ifdef BODY
+ { float soak=0.,core=0.,dry=0.; for(int i=0;i<10;i++){ vec4 q=uGash[i]; if(q.w<.01)continue; vec3 d=vRs-q.xyz; if(dot(d,d)>.045)continue; float fi=float(i),a=fi*1.9+.35,n=ns(vRs.xy*170.+fi)*.5+ns(vRs.xy*46.+fi)*.5; vec2 p=vec2(d.x*cos(a)+d.y*sin(a),d.y*cos(a)-d.x*sin(a));
+   float sl=length(vec2(p.x*.24,p.y+.004*sin(p.x*95.+fi)))+(n-.5)*.0045; core=max(core,smoothstep(.0085*q.w+.0015,.004*q.w,sl)); vec2 r=vec2(d.x*1.15,d.y>0.?d.y*1.5:d.y*.60); float s=smoothstep(.10*q.w+.018,.018,length(r)+(n-.5)*.055); if(s>soak){soak=s;dry=uDry[i];} }
+   if(soak>.002){ float l=dot(alb,vec3(.33)); alb=mix(alb,mix(vec3(.13,.007,.006),vec3(.060,.018,.012),dry)*(.35+l*2.2),soak*.93); gB.b=mix(gB.b,mix(.36,.82,dry),soak*.8); alb=mix(alb,mix(vec3(.21,.018,.014),vec3(.035,.004,.004),smoothstep(.35,.95,core)),core); gB.b=mix(gB.b,mix(.2,.6,dry),core); gB.xy=mix(gB.xy,vec2(.5),core*.6); } }
  #endif
  #ifdef WORLD
   float mac=nt(vWP.xz*.31+vWP.y*.27)*.6+nt(vWP.zx*.93+vWP.y*.8)*.4; alb*=uWall*mix(.68,1.22,mac)*(vWP.y<-.4?exp((vWP.y+.4)*.42):1.);
@@ -110,22 +118,22 @@ const LIGHT = /* glsl */`
 const BEGIN = THREE.ShaderChunk.lights_fragment_begin.replace(/(getPointLightInfo[\s\S]*?)(RE_Direct\( directLight)/, '$1if ( directLight.visible ) $2') + '\n';
 export function surf(tex, o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, metalness: o.metal ?? 0, roughness: 1, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vc, envMapIntensity: 1 });
-  const d = m.defines; if (o.pom) d.POM = 1; if (o.world) d.WORLD = 1; if (o.wet || o.water) d.WET = 1; if (o.water) d.WATER = 1; if (o.vm) d.VM = 1; if (o.clean) d.CLEAN = 1; if (o.plain) d.PLAIN = 1; if (o.skin) d.SKIN = 1; if (o.torn) d.TORN = 1; if (o.web) { d.WEB = 1; m.transparent = true; m.depthWrite = false; }
+  const d = m.defines; if (o.pom) d.POM = 1; if (o.world) d.WORLD = 1; if (o.wet || o.water) d.WET = 1; if (o.water) d.WATER = 1; if (o.vm) d.VM = 1; if (o.clean) d.CLEAN = 1; if (o.plain) d.PLAIN = 1; if (o.skin) d.SKIN = 1; if (o.torn) d.TORN = 1; if (o.body) d.BODY = 1; if (o.web) { d.WEB = 1; m.transparent = true; m.depthWrite = false; }
   const x = EXT[tex]; if (x) d.EXT = 1;
   const own = { uA:{value:x ? x.c : TEX[tex].a}, uB:{value:x ? x.n : TEX[tex].b}, uC:{value:x?.r}, uFlip:{value:x?.flip ?? 1}, uTile:{value:x ? 1 : TILE[tex] ?? 1}, uDepth:{value:o.plain || o.pom || 0}, uRust:{value:o.metal && !o.clean && !o.plain ? 1 : 0} };
   if (['wall', 'floor', 'cobble', 'carved', 'vault', 'drum'].includes(tex) && !o.vm) { d.DET = 1; own.uDA = { value: TEX.carved.a }; own.uDB = { value: TEX.carved.b }; } // grain of raw stone up close
-  if (o.skin) Object.assign(own, o.skin);
+  if (o.skin) Object.assign(own, o.skin); if (o.body) Object.assign(own, o.body);
   if (o.wall) own.uWall = { value: o.wall };
   if (o.glow) { m.emissive.set(o.glow); m.emissiveIntensity = o.glowI ?? 1; if (!o.soft) d.EMBER = 1; }
   const reg = { own, tex }; if (!x) live.add(reg); m.addEventListener('dispose', () => live.delete(reg));
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VH + (o.skin ? 'attribute vec4 aSk; varying vec4 vSk;' : '')).replace('#include <project_vertex>', `#include <project_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VH + (o.skin ? 'attribute vec4 aSk; varying vec4 vSk;' : '') + (o.body ? 'varying vec3 vRs;' : '')).replace('#include <project_vertex>', `#include <project_vertex>
       vec4 wp_=vec4(transformed,1.);
       #ifdef USE_INSTANCING
        wp_=instanceMatrix*wp_;
       #endif
-      vWP=(modelMatrix*wp_).xyz; vT=uv*uTile; ${o.skin ? 'vSk=aSk;' : ''}`);
+      vWP=(modelMatrix*wp_).xyz; vT=uv*uTile; ${o.skin ? 'vSk=aSk;' : ''}${o.body ? 'vRs=position;' : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FH)
       .replace('#include <map_fragment>', SURF)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(gB.b,.045,gWater);`)
