@@ -21,6 +21,10 @@ mat3 cot(vec3 N,vec3 p,vec2 uv){vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(uv),d=dFdy(
 vec2 gUv; vec4 gA,gB; float gWater=0.; mat3 gTB; vec4 gAmb;
 `;
 const SURF = /* glsl */`
+
+ #ifdef TORN
+  { vec2 q=vT; float id=floor(vWP.x*.7)+floor(vWP.z*.7)*7., n1=ns(vec2(q.x*7.+id,q.y*2.6)),n2=ns(q*vec2(34.,22.)+id),n3=ns(vec2(q.x*90.,q.y*7.)+id), e=.03+.24*n1*n1+.05*n2+.05*n3; float ho=ns(q*vec2(5.,8.)+id*3.)+.16*n2; float sd=min(q.x,1.-q.x); if(q.y<e||ho>1.02||sd<.012*n3+.016*n2) discard; }
+ #endif
  { vec3 N0=normalize(vNormal)*(gl_FrontFacing?1.:-1.); gTB=cot(N0,-vViewPosition,vT); gUv=vT; vec2 ddx=dFdx(vT)*uLB,ddy=dFdy(vT)*uLB;
  #ifdef POM
   float vd=length(vViewPosition), fade=(1.-smoothstep(7.,13.,vd))*uPom;
@@ -106,7 +110,7 @@ const LIGHT = /* glsl */`
 const BEGIN = THREE.ShaderChunk.lights_fragment_begin.replace(/(getPointLightInfo[\s\S]*?)(RE_Direct\( directLight)/, '$1if ( directLight.visible ) $2') + '\n';
 export function surf(tex, o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, metalness: o.metal ?? 0, roughness: 1, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vc, envMapIntensity: 1 });
-  const d = m.defines; if (o.pom) d.POM = 1; if (o.world) d.WORLD = 1; if (o.wet || o.water) d.WET = 1; if (o.water) d.WATER = 1; if (o.vm) d.VM = 1; if (o.clean) d.CLEAN = 1; if (o.plain) d.PLAIN = 1; if (o.skin) d.SKIN = 1; if (o.web) { d.WEB = 1; m.transparent = true; m.depthWrite = false; }
+  const d = m.defines; if (o.pom) d.POM = 1; if (o.world) d.WORLD = 1; if (o.wet || o.water) d.WET = 1; if (o.water) d.WATER = 1; if (o.vm) d.VM = 1; if (o.clean) d.CLEAN = 1; if (o.plain) d.PLAIN = 1; if (o.skin) d.SKIN = 1; if (o.torn) d.TORN = 1; if (o.web) { d.WEB = 1; m.transparent = true; m.depthWrite = false; }
   const x = EXT[tex]; if (x) d.EXT = 1;
   const own = { uA:{value:x ? x.c : TEX[tex].a}, uB:{value:x ? x.n : TEX[tex].b}, uC:{value:x?.r}, uFlip:{value:x?.flip ?? 1}, uTile:{value:x ? 1 : TILE[tex] ?? 1}, uDepth:{value:o.plain || o.pom || 0}, uRust:{value:o.metal && !o.clean && !o.plain ? 1 : 0} };
   if (['wall', 'floor', 'cobble', 'carved', 'vault', 'drum'].includes(tex) && !o.vm) { d.DET = 1; own.uDA = { value: TEX.carved.a }; own.uDB = { value: TEX.carved.b }; } // grain of raw stone up close
