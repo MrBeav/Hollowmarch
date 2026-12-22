@@ -32,6 +32,8 @@ const TIPS = [
   'A stone plate that clicks underfoot has spikes below it. Keep moving, or lure something else onto it.',
   'Swinging blades keep perfect time. Watch one full swing, then go.',
   'Traps hurt the dead as much as they hurt you.',
+  'Barrels and crates have weight. Knock one into an enemy, or shove it down a pit.',
+  'A fireball throws everything near it. Stand clear of loose crates.',
   'Wading slows you down. Fight on dry stone if you can.',
   'If you fall, you will haul yourself back up, but it will cost you.',
   'Orrun charges in a straight line. Put a wall behind you, then get out of the way.'];

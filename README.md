@@ -32,7 +32,7 @@ Gamepads work too.
 
 ## Run it on your own PC
 
-You need [Node.js](https://nodejs.org) 18 or later, and an internet connection because Three.js loads from a CDN. In this folder:
+You need [Node.js](https://nodejs.org) 18 or later, and an internet connection because Three.js and the Rapier physics engine load from a CDN. In this folder:
 
 ```
 npm start
