@@ -17,9 +17,9 @@ const BITS = { // geometry, material, collider half sizes
 const MAX = 36;
 export class Bits {
   constructor() { const M = { wood: surf('wood', {}), iron: surf('corroded', { color: 0xc8c0b8 }), clay: surf('carved', { color: 0xc98a62, side: THREE.DoubleSide }) }; this.group = new THREE.Group(); this.k = {}; this.l = [];
-    for (const k in BITS) { const m = new THREE.InstancedMesh(BITS[k][0](), M[BITS[k][1]], MAX); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; for (let i = 0; i < MAX; i++) m.setMatrixAt(i, NIL); m.count = 1; this.group.add(m); this.k[k] = { m, i: 0, own: [] }; }
+    for (const k in BITS) { const m = new THREE.InstancedMesh(BITS[k][0](), M[BITS[k][1]], MAX); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; for (let i = 0; i < MAX; i++) m.setMatrixAt(i, NIL); m.count = 1; m.visible = false; this.group.add(m); this.k[k] = { m, i: 0, own: [] }; }
     this.link = new THREE.InstancedMesh(boxUV(new THREE.TorusGeometry(.045, .011, 5, 9).scale(.75, 1.2, 1), 1), M.iron, 700); this.ring = new THREE.InstancedMesh(boxUV(new THREE.TorusGeometry(.12, .022, 6, 14, 5), 1), M.iron, 24); for (const m of [this.link, this.ring]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, NIL); this.group.add(m); } }
-  clear() { this.l.length = 0; for (const k in this.k) { const o = this.k[k]; for (let i = 0; i < MAX; i++) o.m.setMatrixAt(i, NIL); o.m.instanceMatrix.needsUpdate = true; o.own.length = 0; o.i = 0; o.m.count = 1; } } }
+  clear() { this.l.length = 0; for (const k in this.k) { const o = this.k[k]; for (let i = 0; i < MAX; i++) o.m.setMatrixAt(i, NIL); o.m.instanceMatrix.needsUpdate = true; o.own.length = 0; o.i = 0; o.m.count = 1; o.m.visible = false; } } }
 
 export class Props {
   constructor(W, bits) { this.W = W; this.bits = bits; bits.clear(); this.chains = W.chains.map(c => new Chain(c)); this.live = false; this.t = 0; if (!R) return;
@@ -43,13 +43,13 @@ export class Props {
   shatter(b, dx, dz, v) { const B = b.body; if (!B) return; const p = B.translation(), q0 = new Q().copy(B.rotation()), lv = B.linvel(), c = new V3(p.x, p.y, p.z), s = b.s, e = new THREE.Euler();
     const put = (k, x, y, z, rx, ry, rz) => { const o = this.bits.k[k], G = BITS[k][2], i = o.i = (o.i + 1) % MAX; if (o.own[i]) this.drop(o.own[i]); const l = _o.set(x * s, y * s, z * s).applyQuaternion(q0).clone(), q = q0.clone().multiply(_q.setFromEuler(e.set(rx, ry, rz))), a = Math.hypot(l.x, l.z) || 1, out = .8 + Math.random() * 1.3;
       const body = this.w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(c.x + l.x, Math.max(c.y + l.y, this.W.fy(c.x, c.z) + .05), c.z + l.z).setRotation(q).setLinvel(lv.x * .5 + l.x / a * out + dx * v * (.5 + Math.random() * .7), .6 + Math.random() * 1.7, lv.z * .5 + l.z / a * out + dz * v * (.5 + Math.random() * .7)).setAngvel({ x: (Math.random() - .5) * 11, y: (Math.random() - .5) * 11, z: (Math.random() - .5) * 11 }).setLinearDamping(.3).setAngularDamping(.9));
-      this.w.createCollider(R.ColliderDesc.cuboid(G[0] * s, G[1] * s, G[2] * s).setDensity(k === 'hoop' ? 40 : 300).setFriction(.8).setRestitution(.15), body); const t = { k, i, body, s, life: 13 + Math.random() * 6 }; o.own[i] = t; o.m.count = Math.max(o.m.count, i + 1); this.bits.l.push(t); };
+      this.w.createCollider(R.ColliderDesc.cuboid(G[0] * s, G[1] * s, G[2] * s).setDensity(k === 'hoop' ? 40 : 300).setFriction(.8).setRestitution(.15), body); const t = { k, i, body, s, life: 13 + Math.random() * 6 }; o.own[i] = t; o.m.count = Math.max(o.m.count, i + 1); o.m.visible = true; this.bits.l.push(t); };
     if (b.k === 'crate') { for (const f of [-1, 1]) for (const y of [-.2, .06, .28]) { put('plank', 0, y, f * .37, 0, 0, 0); if (y !== .06) put('plank', f * .37, y, 0, 0, 1.571, 0); } for (let i = 0; i < 4; i++) put('slat', (i % 2 - .5) * .5, .36, (i >> 1) * .4 - .2, 1.571, 0, 0); }
     else if (b.k === 'barrel') { for (let i = 0; i < 10; i++) { const a = i * .628; put('stave', Math.sin(a) * .32, 0, Math.cos(a) * .32, 0, a, 0); } for (const y of [-.2, .2]) put('hoop', 0, y, 0, 1.571, 0, 0); }
     else for (let i = 0; i < 10; i++) { const a = i * 2.4; put('shard', Math.sin(a) * .18, -.25 + i * .055, Math.cos(a) * .18, Math.random() * 3, a, 0); }
     this.remove(b); this.live = true; }
   remove(b) { if (b.body) { this.w.removeRigidBody(b.body); b.body = null; } }
-  drop(o) { const K = this.bits.k[o.k]; this.w.removeRigidBody(o.body); K.m.setMatrixAt(o.i, NIL); K.m.instanceMatrix.needsUpdate = true; K.own[o.i] = null; const n = this.bits.l.indexOf(o); if (n >= 0) this.bits.l.splice(n, 1); }
+  drop(o) { const K = this.bits.k[o.k]; this.w.removeRigidBody(o.body); K.m.setMatrixAt(o.i, NIL); K.m.instanceMatrix.needsUpdate = true; K.own[o.i] = null; const n = this.bits.l.indexOf(o); if (n >= 0) this.bits.l.splice(n, 1); if (!K.own.some(Boolean)) K.m.visible = false; }
   // h: { hit(prop, enemy, speed), land(prop, speed), lost(prop) }
   step(dt, P, foes, h) { const near = []; near.push([P.x, P.gy, P.z, .34, P.vx, P.vz]); for (const e of foes) if (e.mesh.visible && e.alive) near.push([e.x, e.y, e.z, e.K.r, e.v.x + e.kb.x, e.v.z + e.kb.z]);
     this.sway(dt, P, near); if (!this.w || dt <= 0) return; const W = this.W, bits = this.bits;
@@ -64,8 +64,8 @@ export class Props {
     if (moved && W.near) stock(W, true); this.live = on > 0; }
   place(o) { const p = o.body.translation(), K = this.bits.k[o.k].m; if (p.y < -7) { o.life = 0; return; } K.setMatrixAt(o.i, _m.compose(_p.set(p.x, p.y, p.z), _q.copy(o.body.rotation()), _s.setScalar(o.s * Math.min(1, Math.max(.001, o.life / .6))))); K.instanceMatrix.needsUpdate = true; }
   stirs(p, r) { if (this.live) for (const b of this.W.breakables) if (b.alive && b.sp > .05 && b.body && !b.body.isSleeping() && (b.x - p.x) ** 2 + (b.z - p.z) ** 2 < r) return true; return this.chains.some(c => c.e > .02 && c.on && (c.x - p.x) ** 2 + (c.z - p.z) ** 2 < r); }
-  sway(dt, P, near) { let n = 0, k = 0; const L = this.bits.link, G = this.bits.ring; for (const c of this.chains) { c.on = this.W.near?.has((c.x / C / 5 | 0) + ',' + (c.z / C / 5 | 0)) && Math.hypot(c.x - P.x, c.z - P.z) < 34; if (!c.on || n + c.n > 700 || k > 23) continue; if (Math.hypot(c.x - P.x, c.z - P.z) < 16) c.step(dt, near); n = c.draw(L, G, n, k++); }
-    if (!n) { L.setMatrixAt(0, NIL); G.setMatrixAt(0, NIL); } L.count = Math.max(1, n); G.count = Math.max(1, k); L.instanceMatrix.needsUpdate = G.instanceMatrix.needsUpdate = true; } }
+  sway(dt, P, near) { let n = 0, k = 0, close = false; const L = this.bits.link, G = this.bits.ring; for (const c of this.chains) { c.on = this.W.near?.has((c.x / C / 5 | 0) + ',' + (c.z / C / 5 | 0)) && Math.hypot(c.x - P.x, c.z - P.z) < 34; if (!c.on || n + c.n > 700 || k > 23) continue; const d = Math.hypot(c.x - P.x, c.z - P.z); if (d < 16) c.step(dt, near); if (d < 9) close = true; n = c.draw(L, G, n, k++); }
+    L.visible = G.visible = n > 0; L.castShadow = G.castShadow = close; if (!n) return; L.count = n; G.count = k; L.instanceMatrix.needsUpdate = G.instanceMatrix.needsUpdate = true; } }
 
 // ---- a chain: a short row of points that keep their distance
 const up = new V3(0, 1, 0), dv = new V3(), qa = new Q(), qb = new Q(), qt = new Q().setFromAxisAngle(up, 1.571);
