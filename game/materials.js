@@ -77,7 +77,7 @@ const LIGHT = /* glsl */`
    { float mx=max(reflectedLight.directDiffuse.r,max(reflectedLight.directDiffuse.g,reflectedLight.directDiffuse.b)); reflectedLight.directDiffuse/=1.+mx*.45; } // the eye adapts to stone right beside the flame
   #endif
   vec3 dP=c1.xyz-vWP; float d2=dot(dP,dP),dm=dot(c1.xz-vWP.xz,c1.xz-vWP.xz)+pow(c1.y-1.5,2.);
-  float fl=.9+.13*ns(vec2(uTime*7.,floor(c1.x*.5)+floor(c1.z*.5)*17.))+.05*sin(uTime*19.+c1.x);
+  float fl=.9+.13*ns(vec2(uTime*7.,floor(c1.x*.5)+floor(c1.z*.5)*17.))+.05*sin(uTime*19.+c1.x); fl=mix(fl,1.,smoothstep(5.,9.,c1.y)); // moonlight does not flicker
   vec3 col=c0.rgb*clamp((dm+.3)/(d2+.3),0.,3.5)*fl; float w=clamp(c0.a,0.,1.);
   #if defined(USE_SHADOWMAP) && NUM_POINT_LIGHT_SHADOWS > 3
    if(receiveShadow){ // the three nearest wall torches cast live shadows onto the baked light

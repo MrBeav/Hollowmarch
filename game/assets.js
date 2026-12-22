@@ -8,6 +8,7 @@ export const ARM = {}; // the player's arm: header, buffers and wound maps
 export const FOE = {}, LOW = {}; // LOW: light version for shadows and distance
 // // sculpted skeleton: one entry per bone, plus simulated cloth
 const MATS = ['corroded', 'rust', 'leather', 'linen', 'hessian', 'branch'], MODELS = ['estoc', 'mace', 'warhammer', 'shield'];
+let above; export const loadTown = aniso => above ||= Promise.all(['shingle', 'plaster'].map(async k => { const T = new THREE.TextureLoader(), at = s => T.loadAsync(new URL(`./assets/mat/${k}_${s}.webp`, import.meta.url).href), [c, n, r] = await Promise.all([at('c'), at('n'), at('r')]); for (const t of [c, n, r]) { t.anisotropy = aniso; t.wrapS = t.wrapT = THREE.RepeatWrapping; } c.colorSpace = THREE.SRGBColorSpace; EXT[k] = { c, n, r, flip: 1 }; }));
 export async function loadAssets(aniso, onStep) {
   const T = new THREE.TextureLoader(), G = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), at = p => new URL('./assets/' + p, import.meta.url).href; let done = 0, total = 0;
   const track = p => { total++; return p.then(r => { onStep(++done / total); return r; }); };
