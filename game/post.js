@@ -6,13 +6,14 @@ const mk = (f, u, d) => new THREE.ShaderMaterial({ vertexShader: V, fragmentShad
 export class Post {
   constructor(r) {
     this.r = r; this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.s = new THREE.Scene(); this.s.add(this.q); this.c = new THREE.Camera();
-    const u = v => ({ value: v });
-    this.fx = { tD:u(null), uIP:u(new THREE.Matrix4()), uCW:u(new THREE.Matrix4()), uP:u(new THREE.Matrix4()), uPL:u(new THREE.Vector3()), uPC:u(new THREE.Vector3()), uRes:u(new THREE.Vector2()), uDens:u(.03), uFar:u(60), uL0:U.uL0, uL2:U.uL2, uGI:U.uGI, uTime:U.uTime };
+    const u = v => ({ value: v }), nd = new Uint8Array(32768); let sd = 9; for (let i = 0; i < nd.length; i++) { sd = Math.imul(sd ^ sd >>> 15, sd | 1); sd ^= sd + Math.imul(sd ^ sd >>> 7, sd | 61); nd[i] = Math.imul(sd ^ i * 2654435761, 1597334677) >>> 24; } // drifting mist, looked up instead of worked out
+    const tN = new THREE.Data3DTexture(nd, 32, 32, 32); tN.format = THREE.RedFormat; tN.minFilter = tN.magFilter = THREE.LinearFilter; tN.wrapS = tN.wrapT = tN.wrapR = THREE.RepeatWrapping; tN.unpackAlignment = 1; tN.needsUpdate = true;
+    this.fx = { tN:u(tN), tD:u(null), uIP:u(new THREE.Matrix4()), uCW:u(new THREE.Matrix4()), uP:u(new THREE.Matrix4()), uPL:u(new THREE.Vector3()), uPC:u(new THREE.Vector3()), uRes:u(new THREE.Vector2()), uDens:u(.03), uFar:u(60), uL0:U.uL0, uL2:U.uL2, uGI:U.uGI, uTime:U.uTime };
     this.vol = mk(/* glsl */`
       uniform sampler2D tD,uL0,uL2; uniform mat4 uIP,uCW,uP; uniform vec3 uPL,uPC; uniform vec2 uRes; uniform float uDens,uGI,uTime,uFar;
       vec3 vp(vec2 u){vec4 p=uIP*vec4(vec3(u,textureLod(tD,u,0.).x)*2.-1.,1.);return p.xyz/p.w;}
-      float hs(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-      float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
+      uniform highp sampler3D tN;
+      float n3(vec3 x){vec3 i=floor(x),f=x-i;f=f*f*(3.-2.*f);return textureLod(tN,(i+f+.5)/32.,0.).r;}
       void main(){vec3 P=vp(vUv);float L=min(length(P),uFar);vec2 q=mod(floor(gl_FragCoord.xy),4.);float j=fract((q.x+q.y*4.)*.4375+.03);
        vec3 o=uCW[3].xyz,d=normalize((uCW*vec4(P,0.)).xyz);vec3 acc=vec3(0);float T=1.,st=L/float(STEPS);
        for(int i=0;i<STEPS;i++){vec3 p=o+d*(float(i)+j)*st;vec2 g=p.xz*uGI;float dn=uDens*(1.35-.22*p.y)*(.45+1.1*n3(p*.55+vec3(uTime*.12,-uTime*.05,uTime*.07)));dn=max(dn,.004)*exp(min(p.y+.5,0.)*1.6);

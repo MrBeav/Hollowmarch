@@ -108,15 +108,19 @@ export const KINDS = {
   keeper: { hp: 150, dmg: 23, sp: 2.35, r: .5, reach: 2.25, wind: .72, rec: .85, xp: 60, scale: 1.26, human: 1, name: 'The Keybearer', vars: [{ armor: 1, helm: 1, weapon: 'mace', shield: 1, plate: 'black', eye: 'eyeKey' }] },
   boss: { hp: 1050, dmg: 34, sp: 2.3, r: .85, reach: 3.5, wind: .95, rec: 1.0, xp: 250, scale: 2.05, human: 1, name: 'Orrun, the Horned Warden', vars: [{ armor: 1, horns: 1, weapon: 'greathammer', plate: 'dread' }] } };
 const BUILD = (kind, vi, F) => kind === 'spider' ? weaver(F) : kind === 'cultist' ? cantor(F) : revenant(KINDS[kind].vars[vi], F);
-const GHOST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // casts a shadow, draws nothing
+const GHOST = [THREE.FrontSide, THREE.DoubleSide].map(side => new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side })); // shadow only
+// the light model again, with bone and iron joined into one piece and cloth into another, so a shadow takes two draws and not seven
+function onlyShape(l, M) { const g = new THREE.BufferGeometry(), ix = l.g.index.array, parts = [[], []]; for (const q of l.g.groups) parts[M[l.ms[q.materialIndex]].side === THREE.DoubleSide ? 1 : 0].push(ix.subarray(q.start, q.start + q.count)); for (const a of ['position', 'skinIndex', 'skinWeight']) g.setAttribute(a, l.g.attributes[a]);
+  const out = new Uint32Array(ix.length); let o = 0; parts.forEach((p, i) => { const s = o; for (const a of p) { out.set(a, o); o += a.length; } if (o > s) g.addGroup(s, o - s, i); }); g.setIndex(new THREE.BufferAttribute(out, 1)); return g; }
 export const MIN_VARIANTS = KINDS.skeleton.vars.length;
 export function makeEnemy(kind, i, depth) {
   const K = KINDS[kind], vi = K.vars ? i % K.vars.length : 0, key = kind + vi, c = protoCache[key] ||= compile(BUILD(kind, vi, HIGH)), M = mats();
   const bones = {}, list = c.names.map(n => { const b = new THREE.Bone(); bones[n] = b; b.name = n; return b; }); for (const n of c.names) { const [p, x, y, z] = c.bones[n]; if (p) { const q = c.bones[p]; bones[p].add(bones[n]); bones[n].position.set(x - q[1], y - q[2], z - q[3]); } else bones[n].position.set(x, y, z); bones[n].userData.rest = bones[n].position.clone(); }
   const mesh = new THREE.Group(), sk = mesh.skeleton = (mesh.add(bones.hips), mesh.updateMatrixWorld(true), new THREE.Skeleton(list)); // full model near you, light model for shadows and distance
-  const skin = d => { const o = new THREE.SkinnedMesh(d.g, d.ms.map(m => M[m])); o.receiveShadow = o.castShadow = true; o.boundingSphere = new THREE.Sphere(new V3(0, .9, 0), 1.9); mesh.add(o); o.updateMatrixWorld(true); o.bind(sk); return o; }; const hi = skin(c); let lo = null, full, none;
-  { const l = protoCache[key + 'lo'] ||= compile(BUILD(kind, vi, LOW)); lo = skin(l); hi.castShadow = false; full = lo.material; none = full.map(() => GHOST); }
-  mesh.userData.lod = d => { if (!lo) return; const near = d < 11 * K.scale; hi.visible = near; lo.material = near ? none : full; }; mesh.scale.set(K.scale * (kind === 'boss' ? 1.2 : 1), K.scale, K.scale * (kind === 'boss' ? 1.2 : 1));
+  const skin = d => { const o = new THREE.SkinnedMesh(d.g, d.ms.map(m => M[m])); o.receiveShadow = o.castShadow = true; o.boundingSphere = new THREE.Sphere(new V3(0, .9, 0), 1.9); mesh.add(o); o.updateMatrixWorld(true); o.bind(sk); return o; }; const hi = skin(c); let lo = null;
+  { const l = protoCache[key + 'lo'] ||= compile(BUILD(kind, vi, LOW)); lo = skin(l); lo.castShadow = hi.castShadow = false; hi.renderOrder = lo.renderOrder = -5;
+    const g = l.sh ||= onlyShape(l, M), o = mesh.userData.sh = new THREE.SkinnedMesh(g, GHOST); o.castShadow = true; o.visible = false; o.boundingSphere = hi.boundingSphere; mesh.add(o); o.updateMatrixWorld(true); o.bind(sk); }
+  mesh.userData.lod = d => { if (!lo) return; const near = d < 11 * K.scale; hi.visible = near; lo.visible = !near; }; mesh.scale.set(K.scale * (kind === 'boss' ? 1.2 : 1), K.scale, K.scale * (kind === 'boss' ? 1.2 : 1));
   const sc = 1 + (depth - 1) * .22; return { kind, K, mesh, bones, hp: K.hp * sc, max: K.hp * sc, dmg: K.dmg * (1 + (depth - 1) * .16), st: 'idle', t: 0, ph: Math.random() * 9, v: new V3(), yaw: Math.random() * 6.3, alive: true, shield: !!K.vars?.[vi].shield, move: 0, cd: 0, atk: 0, kb: new V3() };
 }
 const E = (b, x, y, z, k) => { b.rotation.x += (x - b.rotation.x) * k; b.rotation.y += (y - b.rotation.y) * k; b.rotation.z += (z - b.rotation.z) * k; };

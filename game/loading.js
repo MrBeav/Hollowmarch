@@ -49,7 +49,7 @@ export const trip = {
 
 let shared = false, kept = null; // textures, swords and loot stay loaded for the whole session
 export async function warm({ renderer: R, post, scene, cam, foes, W, arms, extras }, step) {
-  const add = new THREE.Group(), extra = [], T0 = performance.now(); let brk = performance.now(); const breathe = async () => { if (performance.now() - brk > 24) { await nap(); brk = performance.now(); } };
+  const add = new THREE.Group(); add.userData.crowd = true; const extra = [], T0 = performance.now(); let brk = performance.now(); const breathe = async () => { if (performance.now() - brk > 24) { await nap(); brk = performance.now(); } };
   if (!shared) { const tex = new Set([ARM.wound, ARM.id]); for (const k in EXT) for (const s of ['c', 'n', 'r']) if (EXT[k]?.[s]) tex.add(EXT[k][s]); let i = 0; for (const t of tex) { R.initTexture(t); step(.35 * ++i / tex.size, 'Unpacking the armoury'); await breathe(); }
     kept = new THREE.Group(); const names = ['Pitted Arming Sword']; for (const m of MAKES) for (const s of SHAPES) names.push(`${m} ${s}`); i = 0; for (const n of names) { kept.add(sword(n), sword(n, true)); step(.35 + .2 * ++i / names.length, 'Sharpening swords'); await breathe(); } kept.add(...extras()); shared = true; }
   // the Warden calls up skeletons that are not on the floor yet

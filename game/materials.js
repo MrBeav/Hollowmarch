@@ -92,6 +92,8 @@ const LIGHT = /* glsl */`
   #endif
   float up=.72+.28*gN.y*.5; float cor=mix(.35,1.,smoothstep(.1,.75,gAmb.a));
   irradiance+=(gAmb.rgb+col*(1.-w)*.45)*cor*up; }`;
+// three.js works out every lamp for every pixel, even lamps that are off. Skip those
+const BEGIN = THREE.ShaderChunk.lights_fragment_begin.replace(/(getPointLightInfo[\s\S]*?)(RE_Direct\( directLight)/, '$1if ( directLight.visible ) $2') + '\n';
 export function surf(tex, o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, metalness: o.metal ?? 0, roughness: 1, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vc, envMapIntensity: 1 });
   const d = m.defines; if (o.pom) d.POM = 1; if (o.world) d.WORLD = 1; if (o.wet || o.water) d.WET = 1; if (o.water) d.WATER = 1; if (o.vm) d.VM = 1; if (o.clean) d.CLEAN = 1; if (o.plain) d.PLAIN = 1; if (o.skin) d.SKIN = 1; if (o.web) { d.WEB = 1; m.transparent = true; m.depthWrite = false; }
@@ -124,7 +126,7 @@ export function surf(tex, o = {}) {
          { vec2 q=vWP.xz*3.1; float t=uTime*.8; tn.xy=.055*vec2(ns(q+vec2(t,0.))-ns(q.yx*1.3-vec2(0.,t)),ns(q*1.2+vec2(3.,-t))-ns(q.yx+vec2(t*.7,9.))); }
         #endif
         tn.z=sqrt(max(.04,1.-dot(tn.xy,tn.xy))); normal=normalize(gTB*tn);`)
-      .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + LIGHT)
+      .replace('#include <lights_fragment_begin>', BEGIN + LIGHT)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         
         #ifdef VM
