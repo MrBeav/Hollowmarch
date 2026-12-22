@@ -1,7 +1,8 @@
 // One surface shader for the whole game: packed textures, parallax depth, puddles,
 // and light read from a baked grid, so a hundred torches cost the same as one.
 import * as THREE from 'three';
-export const U = { uL0:{value:null}, uL1:{value:null}, uL2:{value:null}, uGI:{value:1}, uTime:{value:0}, uWall:{value:new THREE.Color(1,1,1)}, uWet:{value:.5}, uPom:{value:1}, uDet:{value:0}, uPsh:{value:0}, uT1:{value:new THREE.Vector4()}, uT2:{value:new THREE.Vector4()}, uT3:{value:new THREE.Vector4()} };
+const speck = () => { const d = new Uint8Array(65536); let s = 77; for (let i = 0; i < d.length; i++) { s = Math.imul(s ^ s >>> 15, s | 1); s ^= s + Math.imul(s ^ s >>> 7, s | 61); d[i] = Math.imul(s ^ i * 2654435761, 1597334677) >>> 24; } const t = new THREE.DataTexture(d, 256, 256, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
+export const U = { uNz:{value:speck()}, uL0:{value:null}, uL1:{value:null}, uL2:{value:null}, uGI:{value:1}, uTime:{value:0}, uWall:{value:new THREE.Color(1,1,1)}, uWet:{value:.5}, uPom:{value:1}, uDet:{value:0}, uPsh:{value:0}, uT1:{value:new THREE.Vector4()}, uT2:{value:new THREE.Vector4()}, uT3:{value:new THREE.Vector4()} };
 export const EXT = {}; // scanned materials and gear, filled in by assets.js
 export let TEX = null; const live = new Set(); // swap textures under every material without rebuilding them
 export const setTex = t => { const old = TEX; TEX = t; for (const m of live) { m.own.uA.value = t[m.tex].a; m.own.uB.value = t[m.tex].b; if (m.own.uDA) { m.own.uDA.value = t.carved.a; m.own.uDB.value = t.carved.b; } } if (old) for (const k in old) old[k].rt.dispose(); };
@@ -10,6 +11,7 @@ const FH = /* glsl */`varying vec2 vT; varying vec3 vWP;
 uniform sampler2D uA,uB,uL0,uL1,uL2; uniform float uGI,uTime,uWet,uPom,uDepth,uRust; uniform vec3 uWall; uniform float uDet,uPsh; uniform sampler2D uDA,uDB,uC; uniform float uFlip; float gMet=0.; uniform vec4 uT1,uT2,uT3; vec2 gDx,gDy,gDet=vec2(0);
 float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
+uniform sampler2D uNz; float nt(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return textureLod(uNz,(i+f+.5)/256.,0.).r;} // the same blotches as ns, from a small texture
 mat3 cot(vec3 N,vec3 p,vec2 uv){vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(uv),d=dFdy(uv);vec3 q=cross(b,N),r=cross(N,a);vec3 T=q*c.x+r*d.x,B=q*c.y+r*d.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));return mat3(T*m,B*m,N);}
 #ifdef SKIN
  uniform sampler2D uWnd,uWid; uniform vec2 uCut[16]; uniform float uLost[8],uStump; varying vec4 vSk; float gBlood=0.,gBloodR=.2;
@@ -20,7 +22,7 @@ const SURF = /* glsl */`
  { vec3 N0=normalize(vNormal)*(gl_FrontFacing?1.:-1.); gTB=cot(N0,-vViewPosition,vT); gUv=vT; vec2 ddx=dFdx(vT),ddy=dFdy(vT);
  #ifdef POM
   float vd=length(vViewPosition), fade=(1.-smoothstep(7.,13.,vd))*uPom;
-  if(fade>.01){ vec3 V=normalize(normalize(vViewPosition)*gTB); float nl=mix(26.,9.,clamp(abs(V.z),0.,1.));
+  if(fade>.01){ vec3 V=normalize(normalize(vViewPosition)*gTB); float nl=mix(26.,9.,clamp(abs(V.z),0.,1.))*mix(1.,.45,smoothstep(3.,12.,vd));
    vec2 dl=-V.xy/max(abs(V.z),.22)*uDepth*fade/nl; float st=1./nl,ly=0.,hp=0.,hc=1.-textureGrad(uA,gUv,ddx,ddy).a;
    for(int i=0;i<27;i++){ if(ly>=hc)break; hp=hc-ly; gUv+=dl; ly+=st; hc=1.-textureGrad(uA,gUv,ddx,ddy).a; }
    float af=ly-hc; gUv-=dl*clamp(af/max(af+hp,1e-4),0.,1.); }
@@ -45,12 +47,12 @@ const SURF = /* glsl */`
    alb=mix(alb,mix(vec3(.20,.012,.010),vec3(.07,.006,.006),grain),raw*.95); gBlood=max(gBlood,raw); gB.b=mix(gB.b,gBloodR,gBlood*.95); }
  #endif
  #ifdef WORLD
-  float mac=ns(vWP.xz*.31+vWP.y*.27)*.6+ns(vWP.zx*.93+vWP.y*.8)*.4; alb*=uWall*mix(.68,1.22,mac)*(vWP.y<-.4?exp((vWP.y+.4)*.42):1.);
-  alb*=mix(1.,mix(.5,1.,smoothstep(.0,1.1,vWP.y+ns(vWP.xz*2.+vWP.y)*.5-.25)),step(.02,vWP.y));
-  float ms=smoothstep(.56,.8,ns(vWP.xz*.5+vWP.y*.6+9.)*.65+ns(vWP.xz*4.+vWP.y*4.)*.35)*uWet*smoothstep(.75,.35,gA.a); alb=mix(alb,vec3(.045,.06,.022),ms*.75);
+  float mac=nt(vWP.xz*.31+vWP.y*.27)*.6+nt(vWP.zx*.93+vWP.y*.8)*.4; alb*=uWall*mix(.68,1.22,mac)*(vWP.y<-.4?exp((vWP.y+.4)*.42):1.);
+  alb*=mix(1.,mix(.5,1.,smoothstep(.0,1.1,vWP.y+nt(vWP.xz*2.+vWP.y)*.5-.25)),step(.02,vWP.y));
+  float ms=smoothstep(.56,.8,nt(vWP.xz*.5+vWP.y*.6+9.)*.65+nt(vWP.xz*4.+vWP.y*4.)*.35)*uWet*smoothstep(.75,.35,gA.a); alb=mix(alb,vec3(.045,.06,.022),ms*.75);
  #endif
  #ifdef WET
-  float pw=smoothstep(.5,.72,ns(vWP.xz*.42+3.)*.75+ns(vWP.xz*1.7)*.25)*uWet; gWater=smoothstep(-.06,.1,pw*1.05-gA.a*.9-.0)*step(.01,pw);
+  float pw=smoothstep(.5,.72,nt(vWP.xz*.42+3.)*.75+nt(vWP.xz*1.7)*.25)*uWet; gWater=smoothstep(-.06,.1,pw*1.05-gA.a*.9-.0)*step(.01,pw);
   alb*=mix(1.,.42,max(gWater,pw*.6));
   #ifdef WATER
    gWater=.94; alb=vec3(.020,.026,.018)+.02*smoothstep(.55,.8,ns(vWP.xz*1.3+uTime*.05));
@@ -78,12 +80,13 @@ const LIGHT = /* glsl */`
   vec3 col=c0.rgb*clamp((dm+.3)/(d2+.3),0.,3.5)*fl; float w=clamp(c0.a,0.,1.);
   #if defined(USE_SHADOWMAP) && NUM_POINT_LIGHT_SHADOWS > 3
    if(receiveShadow){ // the three nearest wall torches cast live shadows onto the baked light
-    #define TSH(I,T) { float mt=T.w*smoothstep(2.6,.5,distance(c1.xyz,T.xyz)); if(mt>.01){ PointLightShadow ps=pointLightShadows[I]; col*=mix(1.,getPointShadow(pointShadowMap[I],ps.shadowMapSize,ps.shadowIntensity,ps.shadowBias,ps.shadowRadius,vPointShadowCoord[I],ps.shadowCameraNear,ps.shadowCameraFar),mt*.92); } }
+    float tf=dot(gN,dP); // stone facing away from the torch is dark already
+    #define TSH(I,T) { float mt=T.w*smoothstep(2.6,.5,distance(c1.xyz,T.xyz)); if(mt>.01&&tf>-.6){ PointLightShadow ps=pointLightShadows[I]; col*=mix(1.,getPointShadow(pointShadowMap[I],ps.shadowMapSize,ps.shadowIntensity,ps.shadowBias,ps.shadowRadius,vPointShadowCoord[I],ps.shadowCameraNear,ps.shadowCameraFar),mt*.92); } }
     TSH(1,uT1) TSH(2,uT2) TSH(3,uT3) }
   #endif
   #ifdef POM
-   if(uPsh>.5 && length(vViewPosition)<9.){ // stones shade each other
-    vec3 Lt=normalize((viewMatrix*vec4(dP,0.)).xyz)*gTB; if(Lt.z>.03){ vec2 sl=Lt.xy/max(Lt.z,.16)*uDepth*(1.-gA.a)/9.; float hh=gA.a,o=0.; for(int i=1;i<10;i++){ float q=hh+(1.-hh)*float(i)/9.; o=max(o,textureGrad(uA,gUv+sl*float(i),gDx,gDy).a-q-.015); } col*=1.-clamp(o*9.,0.,.8)*(1.-smoothstep(6.,9.,length(vViewPosition))); } }
+   if(uPsh>.5 && gA.a<.97 && length(vViewPosition)<9.){ // stones shade each other
+    vec3 Lt=normalize((viewMatrix*vec4(dP,0.)).xyz)*gTB; if(Lt.z>.03){ float sn=length(vViewPosition)<4.?9.:5.; vec2 sl=Lt.xy/max(Lt.z,.16)*uDepth*(1.-gA.a)/sn; float hh=gA.a,o=0.; for(int i=1;i<10;i++){ if(float(i)>sn)break; float q=hh+(1.-hh)*float(i)/sn; o=max(o,textureGrad(uA,gUv+sl*float(i),gDx,gDy).a-q-.015); } col*=1.-clamp(o*9.,0.,.8)*(1.-smoothstep(6.,9.,length(vViewPosition))); } }
   #endif
   IncidentLight bl; bl.color=col*w; bl.direction=normalize((viewMatrix*vec4(dP,0.)).xyz); bl.visible=true;
   RE_Direct(bl,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);

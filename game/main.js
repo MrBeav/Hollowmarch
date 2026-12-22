@@ -16,8 +16,8 @@ const $ = i => document.getElementById(i), V3 = THREE.Vector3, clamp = (x, a, b)
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const S = Object.assign({ q: 2, gore: 2, auto: true, sens: 1, fov: 78, bri: 1, vol: .7, shk: 1 }, store.get('hm.set')); let save = store.get('hm.run');
 const Q = [ // Low, Medium, High, Ultra
-  { tex: 1024, msaa: 2, pom: 1, sh: 512, st: 14, sc: 1, ao: 1 }, { tex: 2048, msaa: 4, pom: 1, sh: 1024, st: 20, sc: 1, ao: 1 }, { tex: 2048, msaa: 4, pom: 1, sh: 2048, st: 32, sc: 1.25, ao: 1 },
-  { tex: 4096, msaa: 4, pom: 1, sh: 2048, st: 40, sc: 1.25, ao: 1, torches: 3, ssr: 1, det: 1, psh: 1 }];
+  { tex: 1024, msaa: 2, pom: 1, sh: 512, st: 14, sc: 1, ao: 1 }, { tex: 2048, msaa: 4, pom: 1, sh: 1024, st: 20, sc: 1, ao: 1 }, { tex: 2048, msaa: 4, pom: 1, sh: 2048, st: 26, sc: 1.25, ao: 1 },
+  { tex: 4096, msaa: 4, pom: 1, sh: 2048, st: 30, sc: 1.25, ao: 1, torches: 3, ssr: 1, det: 1, psh: 1 }];
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(S.fov, 1, .05, 70), post = new Post(renderer), snd = new Sound(), flames = new Flames(), sparks = new Sparks(), dust = new Dust(); scene.add(cam, flames.mesh, sparks.mesh, dust.mesh); cam.rotation.order = 'YXZ';
