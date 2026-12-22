@@ -51,11 +51,15 @@ GitHub Pages serves the `main` branch, so every push to `main` updates the live 
 | `game/index.html` | Page, menus and HUD |
 | `game/main.js` | Game loop, player, combat, enemy AI, loot, quality presets |
 | `game/world.js` | Dungeon generator, architecture, props and baked lighting |
-| `game/actors.js` | Enemy models, stats and animation, first-person arms |
+| `game/actors.js` | Enemy models, stats and animation, the torch |
+| `game/arms.js` | The player's arms: grip, elbow solving, cuts, lost fingers and a lost hand |
+| `game/weapons.js` | Five sword shapes in five makes |
+| `game/combat.js` | Marks on stone, chips, blade trails, warning flashes, fire rings |
 | `game/textures.js` | Texture generator, up to 4096×4096 |
 | `game/materials.js` | Surface shader: parallax, puddles, torch shadows |
 | `game/assets.js` | Loads the scanned gear and materials in `game/assets/` |
 | `game/assets/foe/` | Sculpted skeleton, cloth and armour, plus a light version for shadows and distance |
+| `game/assets/arms/` | Rigged arm, 4K skin and the wound map |
 | `tools/blender/` | Blender scripts that built them |
 | `game/post.js` | Fog, ambient occlusion, reflections, bloom and colour |
 | `game/fx.js` | Flames, dust, particles and sound |

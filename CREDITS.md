@@ -7,6 +7,8 @@ These assets are from [Poly Haven](https://polyhaven.com), released under CC0 (p
 - **Models:** Kite Shield, Antique Estoc, Ornate Medieval Mace, Ornate War Hammer
 - **Materials:** Rusty Metal 04, Rust Coarse 01, Brown Leather, Rough Linen, Hessian 230
 
+**Player's arms:** cut from the realistic male body in the [Human Base Meshes](https://www.blender.org/download/demo-files/) bundle by Blender Studio, released under CC0. The rig, grip, 4K skin, hair, wounds and clothing were made for this game.
+
 **Skeleton anatomy:** the bone shapes come from [myo_sim](https://github.com/MyoHub/myo_sim) by the MyoHub contributors, under the Apache License 2.0. They have been modified: refined, re-posed, textured and re-rigged for this game. That project derives its models from OpenSim. Its leg model is under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) and credits Ajay Seth, Scott Delp et al., Chun Kwang Tan and Calder Robbins. A copy of the Apache licence is in `licenses/`.
 
 The skeleton's textures, cloth and plate armour, the Ash Cantor's robes and the Crypt Weaver spider were made for Hollowmarch in Blender.
