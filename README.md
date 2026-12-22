@@ -1,5 +1,9 @@
 # Hollowmarch
 
+<img src="game/studio-logo.png" alt="Bucktooth Beaver Games logo" width="96">
+
+Created by **Bucktooth Beaver Games**
+
 A first-person dungeon crawler for PC. Explore generated crypts by torchlight, hunt each floor's Keybearer, unlock the great door and face Orrun, the Horned Warden.
 
 ## [Play it now](https://mrbeav.github.io/Hollowmarch/)
