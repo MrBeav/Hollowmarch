@@ -3,13 +3,16 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EXT } from './materials.js';
 export const GEAR = {}; // name -> [{ m: material key, g: geometry }]
+export const FOE = {}, LOW = {}; // LOW: light version for shadows and distance
+// // sculpted skeleton: one entry per bone, plus simulated cloth
 const MATS = ['corroded', 'rust', 'leather', 'linen', 'hessian'], MODELS = ['estoc', 'mace', 'warhammer', 'shield'];
 export async function loadAssets(aniso, onStep) {
   const T = new THREE.TextureLoader(), G = new GLTFLoader(), at = p => new URL('./assets/' + p, import.meta.url).href; let done = 0, total = 0;
   const track = p => { total++; return p.then(r => { onStep(++done / total); return r; }); };
   const set = async (path, tile) => { const [c, n, r] = await Promise.all(['c', 'n', 'r'].map(s => track(T.loadAsync(at(`${path}_${s}.webp`)))));
     for (const t of [c, n, r]) { t.anisotropy = aniso; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = tile; } c.colorSpace = THREE.SRGBColorSpace; return { c, n, r, flip: tile ? 1 : -1 }; };
-  await Promise.all([...MATS.map(async k => { EXT[k] = await set('mat/' + k, true); }), ...MODELS.map(async k => {
+  const bones = async () => { EXT.x_bone = await set('foe/bone', false); }, foe = async (file, to = FOE) => { const f = await track(G.loadAsync(at(`foe/${file}.glb`))); f.scene.updateMatrixWorld(true); f.scene.traverse(o => { if (!o.isMesh) return; let g = o.geometry.clone().applyMatrix4(o.matrixWorld); g = g.index ? g.toNonIndexed() : g; const w = g.attributes.uv1; for (const a in g.attributes) if (!['position', 'normal', 'uv'].includes(a)) g.deleteAttribute(a); to[o.userData.part] = { g, w }; }); };
+  await Promise.all([bones(), foe('skeleton'), foe('armour'), foe('low', LOW), ...MATS.map(async k => { EXT[k] = await set('mat/' + k, true); }), ...MODELS.map(async k => {
     const f = await track(G.loadAsync(at(`gear/${k}.glb`))), parts = []; f.scene.updateMatrixWorld(true); f.scene.traverse(o => { if (o.isMesh) parts.push({ m: 'g_' + o.userData.mat, g: o.geometry.clone().applyMatrix4(o.matrixWorld) }); });
     for (const p of parts) { for (const a in p.g.attributes) if (!['position', 'normal', 'uv'].includes(a)) p.g.deleteAttribute(a); p.g = p.g.index ? p.g.toNonIndexed() : p.g; p.g.userData.raw = true; }
     GEAR[k] = parts; await Promise.all([...new Set(parts.map(p => p.m))].map(async m => { EXT[m] ||= await set('gear/' + m.slice(2), false); })); })]);

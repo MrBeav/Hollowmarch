@@ -55,6 +55,8 @@ GitHub Pages serves the `main` branch, so every push to `main` updates the live 
 | `game/textures.js` | Texture generator, up to 4096×4096 |
 | `game/materials.js` | Surface shader: parallax, puddles, torch shadows |
 | `game/assets.js` | Loads the scanned gear and materials in `game/assets/` |
+| `game/assets/foe/` | Sculpted skeleton, cloth and armour, plus a light version for shadows and distance |
+| `tools/blender/` | Blender scripts that built them |
 | `game/post.js` | Fog, ambient occlusion, reflections, bloom and colour |
 | `game/fx.js` | Flames, dust, particles and sound |
 
