@@ -15,7 +15,7 @@ export class Post {
       float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
       void main(){vec3 P=vp(vUv);float L=min(length(P),uFar);vec2 q=mod(floor(gl_FragCoord.xy),4.);float j=fract((q.x+q.y*4.)*.4375+.03);
        vec3 o=uCW[3].xyz,d=normalize((uCW*vec4(P,0.)).xyz);vec3 acc=vec3(0);float T=1.,st=L/float(STEPS);
-       for(int i=0;i<STEPS;i++){vec3 p=o+d*(float(i)+j)*st;vec2 g=p.xz*uGI;float dn=uDens*(1.35-.22*p.y)*(.45+1.1*n3(p*.55+vec3(uTime*.12,-uTime*.05,uTime*.07)));dn=max(dn,.004);
+       for(int i=0;i<STEPS;i++){vec3 p=o+d*(float(i)+j)*st;vec2 g=p.xz*uGI;float dn=uDens*(1.35-.22*p.y)*(.45+1.1*n3(p*.55+vec3(uTime*.12,-uTime*.05,uTime*.07)));dn=max(dn,.004)*exp(min(p.y+.5,0.)*1.6);
         vec3 c=textureLod(uL0,g,0.).rgb*.13+textureLod(uL2,g,0.).rgb*.38;vec3 w=p-uPL;c+=uPC/(dot(w,w)+1.2)*.10;float a=exp(-dn*st);acc+=T*(1.-a)*c;T*=a;}
        float ao=1.;
        #ifdef AO

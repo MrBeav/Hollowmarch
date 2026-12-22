@@ -7,7 +7,7 @@ import { THEMES } from './world.js';
 import { MAKES, SHAPES, sword } from './weapons.js';
 import { MIN_VARIANTS, makeEnemy } from './actors.js';
 const $ = id => document.getElementById(id), nap = (ms = 0) => new Promise(r => setTimeout(r, ms));
-const SHOTS = [['crypts-1', 'crypts-2', 'crypts-3'], ['bones-1', 'bones-2', 'bones-3'], ['cinder-1', 'cinder-2']];
+const SHOTS = [['crypts-1', 'crypts-2', 'crypts-3', 'crypts-4'], ['bones-1', 'bones-2', 'bones-3', 'bones-4'], ['cinder-1', 'cinder-2', 'cinder-3']];
 const TIPS = [
   'A pale flash on a weapon means you can block it. A red flash means get out of the way.',
   'Raise your guard just before a blow lands and you will parry it, leaving the enemy open.',
@@ -27,6 +27,13 @@ const TIPS = [
   'If you lose your torch hand, stay alive for six seconds and you will lash the torch to the stump.',
   'A shield can turn a quick cut. A heavy blow goes straight through it.',
   'If you empty your stamina by running, you must catch your breath before you can run again.',
+  'A crack in a wall means something was walled up behind it. Hit it with your sword until it falls.',
+  'Heavy blows send enemies flying. Fight them beside a pit and let the drop do the work.',
+  'A stone plate that clicks underfoot has spikes below it. Keep moving, or lure something else onto it.',
+  'Swinging blades keep perfect time. Watch one full swing, then go.',
+  'Traps hurt the dead as much as they hurt you.',
+  'Wading slows you down and soaks up your sprint. Fight on dry stone if you can.',
+  'If you fall, you will haul yourself back up, but it will cost you.',
   'Orrun charges in a straight line. Put a wall behind you, then get out of the way.'];
 const pics = {}; export function preloadShots() { SHOTS.flat().reduce((p, n) => p.then(() => { const i = pics[n] = new Image(); i.src = new URL(`./shots/${n}.webp`, import.meta.url).href; return i.decode().catch(() => {}); }), Promise.resolve()); }
 let lastTip = -1, lastShot = -1, timer; const calm = matchMedia('(prefers-reduced-motion:reduce)');

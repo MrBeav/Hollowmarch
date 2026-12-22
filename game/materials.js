@@ -45,13 +45,16 @@ const SURF = /* glsl */`
    alb=mix(alb,mix(vec3(.20,.012,.010),vec3(.07,.006,.006),grain),raw*.95); gBlood=max(gBlood,raw); gB.b=mix(gB.b,gBloodR,gBlood*.95); }
  #endif
  #ifdef WORLD
-  float mac=ns(vWP.xz*.31+vWP.y*.27)*.6+ns(vWP.zx*.93+vWP.y*.8)*.4; alb*=uWall*mix(.68,1.22,mac);
+  float mac=ns(vWP.xz*.31+vWP.y*.27)*.6+ns(vWP.zx*.93+vWP.y*.8)*.4; alb*=uWall*mix(.68,1.22,mac)*(vWP.y<-.4?exp((vWP.y+.4)*.42):1.);
   alb*=mix(1.,mix(.5,1.,smoothstep(.0,1.1,vWP.y+ns(vWP.xz*2.+vWP.y)*.5-.25)),step(.02,vWP.y));
   float ms=smoothstep(.56,.8,ns(vWP.xz*.5+vWP.y*.6+9.)*.65+ns(vWP.xz*4.+vWP.y*4.)*.35)*uWet*smoothstep(.75,.35,gA.a); alb=mix(alb,vec3(.045,.06,.022),ms*.75);
  #endif
  #ifdef WET
   float pw=smoothstep(.5,.72,ns(vWP.xz*.42+3.)*.75+ns(vWP.xz*1.7)*.25)*uWet; gWater=smoothstep(-.06,.1,pw*1.05-gA.a*.9-.0)*step(.01,pw);
   alb*=mix(1.,.42,max(gWater,pw*.6));
+  #ifdef WATER
+   gWater=.94; alb=vec3(.020,.026,.018)+.02*smoothstep(.55,.8,ns(vWP.xz*1.3+uTime*.05));
+  #endif
  #endif
  #ifdef CLEAN
   { float l=dot(alb,vec3(.33)); alb=vec3(mix(.55,.92,clamp(l*1.8,0.,1.))); gB.b=mix(.13,.36,gB.b); gB.xy=mix(vec2(.5),gB.xy,.55); gB.a=mix(1.,gB.a,.5); }
@@ -91,7 +94,7 @@ const LIGHT = /* glsl */`
   irradiance+=(gAmb.rgb+col*(1.-w)*.45)*cor*up; }`;
 export function surf(tex, o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, metalness: o.metal ?? 0, roughness: 1, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vc, envMapIntensity: 1 });
-  const d = m.defines; if (o.pom) d.POM = 1; if (o.world) d.WORLD = 1; if (o.wet) d.WET = 1; if (o.vm) d.VM = 1; if (o.clean) d.CLEAN = 1; if (o.plain) d.PLAIN = 1; if (o.skin) d.SKIN = 1; if (o.web) { d.WEB = 1; m.transparent = true; m.depthWrite = false; }
+  const d = m.defines; if (o.pom) d.POM = 1; if (o.world) d.WORLD = 1; if (o.wet || o.water) d.WET = 1; if (o.water) d.WATER = 1; if (o.vm) d.VM = 1; if (o.clean) d.CLEAN = 1; if (o.plain) d.PLAIN = 1; if (o.skin) d.SKIN = 1; if (o.web) { d.WEB = 1; m.transparent = true; m.depthWrite = false; }
   const x = EXT[tex]; if (x) d.EXT = 1;
   const own = { uA:{value:x ? x.c : TEX[tex].a}, uB:{value:x ? x.n : TEX[tex].b}, uC:{value:x?.r}, uFlip:{value:x?.flip ?? 1}, uDepth:{value:o.plain || o.pom || 0}, uRust:{value:o.metal && !o.clean && !o.plain ? 1 : 0} };
   if (['wall', 'floor', 'cobble', 'carved'].includes(tex) && !o.vm) { d.DET = 1; own.uDA = { value: TEX.carved.a }; own.uDB = { value: TEX.carved.b }; } // grain of raw stone up close
@@ -116,7 +119,11 @@ export function surf(tex, o = {}) {
         #else
          float metalnessFactor=metalness*(uRust>.5?1.-smoothstep(.7,.88,gB.b):1.);
         #endif`)
-      .replace('#include <normal_fragment_maps>', `vec3 tn=vec3((gB.xy*2.-1.),0.); tn.xy+=gDet; tn.xy*=1.-gWater; tn.z=sqrt(max(.04,1.-dot(tn.xy,tn.xy))); normal=normalize(gTB*tn);`)
+      .replace('#include <normal_fragment_maps>', `vec3 tn=vec3((gB.xy*2.-1.),0.); tn.xy+=gDet; tn.xy*=1.-gWater;
+        #ifdef WATER
+         { vec2 q=vWP.xz*3.1; float t=uTime*.8; tn.xy=.055*vec2(ns(q+vec2(t,0.))-ns(q.yx*1.3-vec2(0.,t)),ns(q*1.2+vec2(3.,-t))-ns(q.yx+vec2(t*.7,9.))); }
+        #endif
+        tn.z=sqrt(max(.04,1.-dot(tn.xy,tn.xy))); normal=normalize(gTB*tn);`)
       .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + LIGHT)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         
