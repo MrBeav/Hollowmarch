@@ -53,6 +53,8 @@ GitHub Pages serves the `main` branch, so every push to `main` updates the live 
 | `game/world.js` | Dungeon generator, architecture, props and baked lighting |
 | `game/actors.js` | Enemy models, stats and animation, the torch |
 | `game/arms.js` | The player's arms: grip, elbow solving, cuts, lost fingers and a lost hand |
+| `game/loading.js` | Screen between floors: tips, pictures, and preloading everything on the floor |
+| `game/shots/` | Its in-game screenshots |
 | `game/chest.js` | Treasure chest: lock, lid, coins |
 | `game/weapons.js` | Five sword shapes in five makes |
 | `game/combat.js` | Marks on stone, chips, blade trails, warning flashes, fire rings |

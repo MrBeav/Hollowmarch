@@ -109,6 +109,7 @@ export const KINDS = {
   boss: { hp: 1050, dmg: 34, sp: 2.3, r: .85, reach: 3.5, wind: .95, rec: 1.0, xp: 250, scale: 2.05, human: 1, name: 'Orrun, the Horned Warden', vars: [{ armor: 1, horns: 1, weapon: 'greathammer', plate: 'dread' }] } };
 const BUILD = (kind, vi, F) => kind === 'spider' ? weaver(F) : kind === 'cultist' ? cantor(F) : revenant(KINDS[kind].vars[vi], F);
 const GHOST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // casts a shadow, draws nothing
+export const MIN_VARIANTS = KINDS.skeleton.vars.length;
 export function makeEnemy(kind, i, depth) {
   const K = KINDS[kind], vi = K.vars ? i % K.vars.length : 0, key = kind + vi, c = protoCache[key] ||= compile(BUILD(kind, vi, HIGH)), M = mats();
   const bones = {}, list = c.names.map(n => { const b = new THREE.Bone(); bones[n] = b; b.name = n; return b; }); for (const n of c.names) { const [p, x, y, z] = c.bones[n]; if (p) { const q = c.bones[p]; bones[p].add(bones[n]); bones[n].position.set(x - q[1], y - q[2], z - q[3]); } else bones[n].position.set(x, y, z); bones[n].userData.rest = bones[n].position.clone(); }
