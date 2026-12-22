@@ -1,10 +1,13 @@
 // Enemies: built bone by bone, one skinned draw per material, animated in code.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { surf, glow } from './materials.js';
+import { surf, glow, EXT } from './materials.js';
+import { GEAR } from './assets.js';
+const gear = (n, s = 1) => GEAR[n].map(p => ({ m: p.m, g: p.g.clone().scale(s, s, s) }));
 import { boxUV, bev, at, lathe, taper, skullGeo, longBone } from './world.js';
 const V3 = THREE.Vector3; let AM; const protoCache = {};
-const mats = () => AM ||= { bone: surf('bone'), dark: surf('bone', { color: 0x9a8468 }), iron: surf('iron', { metal: 1 }), steel: surf('steel', { metal: 1 }), black: surf('steel', { metal: 1, color: 0xc4c0bc }), cloth: surf('cloth', { color: 0x76594a, side: 2 }), robe: surf('cloth', { color: 0x77607a, side: 2 }), leather: surf('cloth', { color: 0x7a5236 }), gold: surf('steel', { color: 0xffb648, metal: 1 }),
+const mats = () => AM ||= { bone: surf('bone'), dark: surf('bone', { color: 0x9a8468 }), iron: surf('corroded', { color: 0xd8d0c8 }), rust: surf('rust'), steel: surf('steel', { metal: 1 }), black: surf('steel', { metal: 1, color: 0xc4c0bc }), cloth: surf('linen', { color: 0x40302a, side: 2 }), robe: surf('hessian', { color: 0x6a5c60, side: 2 }), leather: surf('leather', { color: 0xd0b8a0 }), gold: surf('steel', { color: 0xffb648, metal: 1 }),
+  ...Object.fromEntries(Object.keys(EXT).filter(k => k.startsWith('g_')).map(k => [k, surf(k)])),
   eye: glow(7, 1.3, .05), eyeKey: glow(6, 3, .15), eyeCold: glow(.5, 3, 7), wood: surf('wood'), chitin: surf('carved', { color: 0x5a463c }), hair: surf('cloth', { color: 0x3a2c24 }), mark: surf('carved', { color: 0xb0301c }), void: new THREE.MeshBasicMaterial({ color: 0x020202 }) };
 export { mats as actorMats };
 // bones: name -> [parent, x, y, z] in model space
@@ -40,17 +43,12 @@ function humanoid({ armor, helm, horns, weapon = 'sword', shield, hood, rags, ey
   const W = [-.24, .845, .04];
   if (weapon === 'bow') { a('shd', 'wood', taper([[.24, .99, -.56], [.24, .93, -.42], [.24, .84, -.18], [.24, .83, .04], [.24, .84, .26], [.24, .93, .5], [.24, .99, .64]], .017, .75, 30, 7)); a('shd', 'leather', at(new THREE.CylinderGeometry(.021, .021, .13, 10), .24, .83, .04, 1.571)); a('shd', 'bone', at(new THREE.CylinderGeometry(.002, .002, 1.2, 4), .24, .99, .04, 1.571)); a('chest', 'leather', at(new THREE.CylinderGeometry(.055, .045, .42, 14, 1), -.08, 1.33, -.19, .1, 0, -.45)); for (let i = 0; i < 6; i++) a('chest', 'wood', at(new THREE.CylinderGeometry(.005, .005, .3, 5), .02 + (i % 3) * .022, 1.55 + (i % 2) * .03, -.2 + (i >> 1) * .012, .1, 0, -.45)); }
   if (weapon === 'sword') for (const q of swordParts(.72)) a('wpn', q.m, at(q.g, W[0], W[1], W[2] - .02, 1.45)); 
-  if (weapon === 'axe') { a('wpn', 'leather', at(new THREE.CylinderGeometry(.015, .018, .8, 8), W[0], W[1], W[2] + .24, 1.5)); const s = new THREE.Shape(); s.moveTo(0, -.05); s.quadraticCurveTo(.1, -.06, .19, -.17); s.quadraticCurveTo(.25, 0, .19, .17); s.quadraticCurveTo(.1, .06, 0, .05); a('wpn', 'iron', at(new THREE.ExtrudeGeometry(s, { depth: .01, bevelSize: .012, bevelThickness: .012, bevelSegments: 2 }), W[0], W[1] - .02, W[2] + .56, 0, -1.57, -1.57)); }
+  if (weapon === 'mace' || weapon === 'warhammer' || weapon === 'maul') for (const q of gear(weapon === 'warhammer' ? 'warhammer' : 'mace', weapon === 'maul' ? 1.7 : 1.12)) a('wpn', q.m, at(q.g, W[0], W[1], W[2], 1.5));
   if (weapon === 'hammer') { a('wpn', 'leather', at(new THREE.CylinderGeometry(.02, .024, 1.25, 10), W[0], W[1], W[2] + .35, 1.52)); a('wpn', 'black', at(bev(.2, .34, .2, .03), W[0], W[1] + .02, W[2] + .93)); for (const s of [-1, 1]) { a('wpn', 'iron', at(bev(.24, .06, .24, .02), W[0], W[1] + .02 + s * .16, W[2] + .93)); a('wpn', 'iron', at(new THREE.ConeGeometry(.03, .1, 6), W[0], W[1] + .02 + s * .235, W[2] + .93, s < 0 ? 3.14 : 0)); } }
-  if (shield) { a('shd', 'leather', at(new THREE.CylinderGeometry(.27, .27, .025, 30), .30, .98, .05, 0, 0, 1.57)); a('shd', 'iron', at(new THREE.TorusGeometry(.27, .017, 6, 34), .30, .98, .05, 0, 1.57)); a('shd', 'iron', at(new THREE.SphereGeometry(.075, 14, 8, 0, 6.3, 0, 1.5), .312, .98, .05, 0, 0, -1.57)); for (let i = 0; i < 4; i++) a('shd', 'iron', at(bev(.012, .19, .035, .004), .318, .98 + Math.cos(i * 1.571) * .165, .05 + Math.sin(i * 1.571) * .165, i * 1.571)); }
+  if (shield) for (const q of gear('shield', .66)) a('shd', q.m, at(q.g, .315, .97, .05, 0, 1.571, 0));
   return { parts: o, bones: HB };
 }
-export function swordParts(L = .8, w = .027) { // blade runs along +y from the grip
-  const s = new THREE.Shape(); s.moveTo(-w, 0); s.lineTo(-w * .32, .0065); s.lineTo(-w * .2, .003); s.lineTo(w * .2, .003); s.lineTo(w * .32, .0065); s.lineTo(w, 0); s.lineTo(w * .32, -.0065); s.lineTo(w * .2, -.003); s.lineTo(-w * .2, -.003); s.lineTo(-w * .32, -.0065); s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: L, steps: 14, bevelEnabled: false }), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getZ(i) / L, k = t > .84 ? Math.max(.02, 1 - ((t - .84) / .16) ** 1.7) : 1 - .22 * t; p.setX(i, p.getX(i) * k); p.setY(i, p.getY(i) * (t > .84 ? k : 1)); } g.computeVertexNormals(); g.rotateX(-Math.PI / 2); g.translate(0, .1, 0);
-  const gr = []; for (let i = 0; i <= 16; i++) gr.push([.0135 + .002 * Math.sin(i * 2.6) + .003 * Math.sin(i / 16 * 3.14), -.085 + i * .0105]);
-  return [{ m: 'steel', g }, { m: 'gold', g: at(bev(.21, .022, .026, .007), 0, .09, 0) }, ...[-1, 1].map(q => ({ m: 'gold', g: at(new THREE.SphereGeometry(.017, 10, 8), q * .108, .09, 0) })), { m: 'leather', g: lathe(gr, 12) }, { m: 'gold', g: at(new THREE.SphereGeometry(.024, 14, 10), 0, -.1, 0, 0, 0, 0, new V3(1, .85, .7)) }];
-}
+export const swordParts = (L = .8) => gear('estoc', L * .9).map(p => (p.g.translate(0, .088, 0), p)); // blade runs along +y, guard just above the hand
 function hoodGeo() {const h = new THREE.SphereGeometry(.17, 30, 22), p = h.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const f = Math.exp(-((x / .085) ** 2 + ((y + .015) / .115) ** 2) * 1.1); if (z > 0) z -= f * .2; if (y > .05) { z -= (y - .05) * .5; y += (y - .05) * .5; } p.setXYZ(i, x, y, z); } h.computeVertexNormals();  return h; }
 function foldGeo(pts, s, amp, z = .85) { const g = lathe(pts, s), p = g.attributes.position, lo = Math.min(...pts.map(q => q[1])), hi = Math.max(...pts.map(q => q[1])); for (let i = 0; i < p.count; i++) { const an = Math.atan2(p.getZ(i), p.getX(i)), t = (hi - p.getY(i)) / (hi - lo), f = 1 + amp * t * (Math.sin(an * 11) * .6 + Math.sin(an * 7 + t * 2) * .4); p.setXYZ(i, p.getX(i) * f, p.getY(i) + (t > .97 ? Math.sin(an * 13) * .035 - Math.abs(Math.sin(an * 5)) * .06 : 0), p.getZ(i) * f * z); } g.computeVertexNormals(); return g; }
 function cultist() { const o = [], a = (b, m, g) => o.push({ b, m, g });
@@ -68,12 +66,12 @@ function spider() { const o = [], a = (b, m, g) => o.push({ b, m, g }); a('hips'
 function compile(def) { const names = Object.keys(def.bones), by = {}; for (const { b, m, g } of def.parts) { const q = boxUV(g, 1.4), n = q.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), ix = names.indexOf(b); for (let i = 0; i < n; i++) { si[i * 4] = ix; sw[i * 4] = 1; } q.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); q.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); (by[m] ||= []).push(q); }
   const ms = Object.keys(by), g = mergeGeometries(ms.map(m => mergeGeometries(by[m])), true); return { g, ms, names, bones: def.bones }; }
 export const KINDS = {
-  skeleton: { hp: 46, dmg: 13, sp: 2.5, r: .38, reach: 1.75, wind: .62, rec: .75, xp: 14, scale: 1, name: 'Restless Bones', vars: [{ shield: 1, rags: 1 }, { helm: 1, rags: 1 }, { helm: 1, shield: 1 }, { weapon: 'axe', hood: 1 }, { weapon: 'axe', helm: 1, rags: 1 }, { hood: 1 }, { shield: 1, hood: 1 }] },
+  skeleton: { hp: 46, dmg: 13, sp: 2.5, r: .38, reach: 1.75, wind: .62, rec: .75, xp: 14, scale: 1, name: 'Restless Bones', vars: [{ shield: 1, rags: 1 }, { helm: 1, rags: 1 }, { helm: 1, shield: 1 }, { weapon: 'mace', hood: 1 }, { weapon: 'warhammer', helm: 1, rags: 1 }, { hood: 1 }, { shield: 1, hood: 1 }] },
   archer: { hp: 34, dmg: 12, sp: 2.4, r: .38, reach: 14, wind: 1.05, rec: 1.3, xp: 18, scale: 1, name: 'Hollow Archer', ranged: 1, bow: 1, vars: [{ weapon: 'bow', hood: 1 }] },
   spider: { hp: 28, dmg: 9, sp: 4.3, r: .5, reach: 2.1, wind: .5, rec: .65, xp: 12, scale: 1.05, name: 'Crypt Weaver', lunge: 1, h: .6 },
-  brute: { hp: 125, dmg: 25, sp: 1.95, r: .55, reach: 2.45, wind: 1.05, rec: 1.1, xp: 45, scale: 1.3, name: 'Crypt Breaker', heavy: 1, vars: [{ armor: 1, helm: 1, weapon: 'hammer' }] },
+  brute: { hp: 125, dmg: 25, sp: 1.95, r: .55, reach: 2.45, wind: 1.05, rec: 1.1, xp: 45, scale: 1.3, name: 'Crypt Breaker', heavy: 1, vars: [{ armor: 1, helm: 1, weapon: 'maul' }] },
   cultist: { hp: 34, dmg: 15, sp: 2.0, r: .38, reach: 12, wind: .85, rec: 1.3, xp: 20, scale: 1.04, name: 'Ash Cantor', ranged: 1 },
-  keeper: { hp: 150, dmg: 23, sp: 2.35, r: .5, reach: 2.25, wind: .72, rec: .85, xp: 60, scale: 1.24, name: 'The Keybearer', vars: [{ armor: 1, helm: 1, weapon: 'axe', shield: 1, eye: 'eyeKey' }] },
+  keeper: { hp: 150, dmg: 23, sp: 2.35, r: .5, reach: 2.25, wind: .72, rec: .85, xp: 60, scale: 1.24, name: 'The Keybearer', vars: [{ armor: 1, helm: 1, weapon: 'mace', shield: 1, eye: 'eyeKey' }] },
   boss: { hp: 560, dmg: 34, sp: 2.3, r: .85, reach: 3.5, wind: .95, rec: 1.0, xp: 250, scale: 1.95, name: 'Orrun, the Horned Warden', vars: [{ armor: 1, horns: 1, weapon: 'hammer' }] } };
 export function makeEnemy(kind, i, depth) {
   const K = KINDS[kind], vi = K.vars ? i % K.vars.length : 0, key = kind + vi, c = protoCache[key] ||= compile(kind === 'spider' ? spider() : kind === 'cultist' ? cultist() : humanoid(K.vars[vi])), M = mats();
@@ -102,7 +100,7 @@ const FLOORY = { head: .1, chest: .1, hips: .08 };
 export function debris(e, dt) { e.dt += dt; if (e.dt > 3 && e.dt < 90) return; const q = new THREE.Quaternion(), a = new V3(), inv = e.mesh.quaternion.clone().invert(); for (const d of e.deb) { d.v.y -= 9.8 * dt / e.K.scale; a.copy(d.v).applyQuaternion(inv).multiplyScalar(dt); d.b.position.add(a); const l = d.w.length(); if (l > .05) d.b.quaternion.premultiply(q.setFromAxisAngle(a.copy(d.w).divideScalar(l), l * dt)); const fy = FLOORY[d.b.name] ?? .05; if (d.b.position.y < fy) { d.b.position.y = fy; d.v.y *= -.32; d.v.x *= .55; d.v.z *= .55; d.w.multiplyScalar(.45); } } }
 // first-person arms: gauntlet + sword on the right, torch on the left
 export function viewmodel() {
-  const V = { glove: surf('cloth', { color: 0x6b4a34, vm: 1 }), steel: surf('steel', { metal: 1, vm: 1 }), iron: surf('iron', { metal: 1, vm: 1 }), black: surf('steel', { metal: 1, vm: 1, color: 0x9a9692 }), gold: surf('steel', { metal: 1, vm: 1, color: 0xffb648 }), leather: surf('cloth', { color: 0x7a4a2c, vm: 1 }), wood: surf('wood', { vm: 1 }), char: surf('carved', { color: 0x30201a, glow: 0xff4a10, glowI: .16, vm: 1 }) };
+  const V = { ...Object.fromEntries(Object.keys(EXT).filter(k => k.startsWith('g_')).map(k => [k, surf(k, { vm: 1 })])), glove: surf('leather', { color: 0xc8b09a, vm: 1 }), steel: surf('steel', { metal: 1, vm: 1 }), iron: surf('corroded', { vm: 1 }), black: surf('steel', { metal: 1, vm: 1, color: 0x9a9692 }), gold: surf('steel', { metal: 1, vm: 1, color: 0xffb648 }), leather: surf('leather', { vm: 1 }), wood: surf('wood', { vm: 1 }), char: surf('carved', { color: 0x30201a, glow: 0xff4a10, glowI: .16, vm: 1 }) };
   const build = parts => { const g = new THREE.Group(), by = {}; for (const { m, g: q } of parts) (by[m] ||= []).push(boxUV(q, 2.2)); for (const m in by) { const x = new THREE.Mesh(mergeGeometries(by[m]), V[m]); x.frustumCulled = false; x.receiveShadow = false; g.add(x); } return g; };
   const hand = s => { // a closed fist: palm, four curled fingers in three segments, thumb, plated back
     const o = [{ m: 'glove', g: at(new THREE.SphereGeometry(.04, 16, 12), .014 * s, 0, .032, 0, 0, 0, new V3(.95, 1.18, .72)) }], cap = (r, l, ...a) => ({ m: 'glove', g: at(new THREE.CapsuleGeometry(r, l, 4, 10), ...a) });

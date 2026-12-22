@@ -2,11 +2,12 @@
 // and light read from a baked grid, so a hundred torches cost the same as one.
 import * as THREE from 'three';
 export const U = { uL0:{value:null}, uL1:{value:null}, uL2:{value:null}, uGI:{value:1}, uTime:{value:0}, uWall:{value:new THREE.Color(1,1,1)}, uWet:{value:.5}, uPom:{value:1}, uDet:{value:0}, uPsh:{value:0}, uT1:{value:new THREE.Vector4()}, uT2:{value:new THREE.Vector4()}, uT3:{value:new THREE.Vector4()} };
+export const EXT = {}; // scanned materials and gear, filled in by assets.js
 export let TEX = null; const live = new Set(); // swap textures under every material without rebuilding them
 export const setTex = t => { const old = TEX; TEX = t; for (const m of live) { m.own.uA.value = t[m.tex].a; m.own.uB.value = t[m.tex].b; if (m.own.uDA) { m.own.uDA.value = t.carved.a; m.own.uDB.value = t.carved.b; } } if (old) for (const k in old) old[k].rt.dispose(); };
 const VH = `varying vec2 vT; varying vec3 vWP;`;
 const FH = /* glsl */`varying vec2 vT; varying vec3 vWP;
-uniform sampler2D uA,uB,uL0,uL1,uL2; uniform float uGI,uTime,uWet,uPom,uDepth,uRust; uniform vec3 uWall; uniform float uDet,uPsh; uniform sampler2D uDA,uDB; uniform vec4 uT1,uT2,uT3; vec2 gDx,gDy,gDet=vec2(0);
+uniform sampler2D uA,uB,uL0,uL1,uL2; uniform float uGI,uTime,uWet,uPom,uDepth,uRust; uniform vec3 uWall; uniform float uDet,uPsh; uniform sampler2D uDA,uDB,uC; uniform float uFlip; float gMet=0.; uniform vec4 uT1,uT2,uT3; vec2 gDx,gDy,gDet=vec2(0);
 float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
 mat3 cot(vec3 N,vec3 p,vec2 uv){vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(uv),d=dFdy(uv);vec3 q=cross(b,N),r=cross(N,a);vec3 T=q*c.x+r*d.x,B=q*c.y+r*d.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));return mat3(T*m,B*m,N);}
@@ -21,7 +22,13 @@ const SURF = /* glsl */`
    for(int i=0;i<27;i++){ if(ly>=hc)break; hp=hc-ly; gUv+=dl; ly+=st; hc=1.-textureGrad(uA,gUv,ddx,ddy).a; }
    float af=ly-hc; gUv-=dl*clamp(af/max(af+hp,1e-4),0.,1.); }
  #endif
-  gA=textureGrad(uA,gUv,ddx,ddy); gB=textureGrad(uB,gUv,ddx,ddy); gDx=ddx; gDy=ddy; }
+  gDx=ddx; gDy=ddy;
+ #ifdef EXT
+  vec3 rm=textureGrad(uC,gUv,ddx,ddy).rgb; vec2 en=textureGrad(uB,gUv,ddx,ddy).xy; en.y=.5+(en.y-.5)*uFlip; gA=vec4(textureGrad(uA,gUv,ddx,ddy).rgb,.6); gB=vec4(en,clamp(rm.g,.05,1.),rm.r); gMet=rm.b;
+ #else
+  gA=textureGrad(uA,gUv,ddx,ddy); gB=textureGrad(uB,gUv,ddx,ddy);
+ #endif
+ }
  #ifdef DET
   float dk=uDet*(1.-smoothstep(2.,6.,length(vViewPosition))); if(dk>.01){ vec2 du=gUv.yx*5.7+.37; vec4 dA=textureGrad(uDA,du,gDx.yx*5.7,gDy.yx*5.7); gDet=(textureGrad(uDB,du,gDx.yx*5.7,gDy.yx*5.7).yx*2.-1.)*dk*.55; gA.rgb*=mix(1.,.72+.42*dA.a,dk); }
  #endif
@@ -65,11 +72,12 @@ const LIGHT = /* glsl */`
 export function surf(tex, o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, metalness: o.metal ?? 0, roughness: 1, side: o.side ?? THREE.FrontSide, envMapIntensity: 1 });
   const d = m.defines; if (o.pom) d.POM = 1; if (o.world) d.WORLD = 1; if (o.wet) d.WET = 1; if (o.vm) d.VM = 1; if (o.web) { d.WEB = 1; m.transparent = true; m.depthWrite = false; }
-  const own = { uA:{value:TEX[tex].a}, uB:{value:TEX[tex].b}, uDepth:{value:o.pom || 0}, uRust:{value:o.metal ? 1 : 0} };
+  const x = EXT[tex]; if (x) d.EXT = 1;
+  const own = { uA:{value:x ? x.c : TEX[tex].a}, uB:{value:x ? x.n : TEX[tex].b}, uC:{value:x?.r}, uFlip:{value:x?.flip ?? 1}, uDepth:{value:o.pom || 0}, uRust:{value:o.metal ? 1 : 0} };
   if (['wall', 'floor', 'cobble', 'carved'].includes(tex) && !o.vm) { d.DET = 1; own.uDA = { value: TEX.carved.a }; own.uDB = { value: TEX.carved.b }; } // grain of raw stone up close
   if (o.wall) own.uWall = { value: o.wall };
   if (o.glow) { m.emissive.set(o.glow); m.emissiveIntensity = o.glowI ?? 1; if (!o.soft) d.EMBER = 1; }
-  const reg = { own, tex }; live.add(reg); m.addEventListener('dispose', () => live.delete(reg));
+  const reg = { own, tex }; if (!x) live.add(reg); m.addEventListener('dispose', () => live.delete(reg));
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, own);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VH).replace('#include <project_vertex>', `#include <project_vertex>
@@ -81,7 +89,12 @@ export function surf(tex, o = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FH)
       .replace('#include <map_fragment>', SURF)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(gB.b,.045,gWater);`)
-      .replace('#include <metalnessmap_fragment>', `float metalnessFactor=metalness*(uRust>.5?1.-smoothstep(.7,.88,gB.b):1.);`)
+      .replace('#include <metalnessmap_fragment>', `
+        #ifdef EXT
+         float metalnessFactor=gMet;
+        #else
+         float metalnessFactor=metalness*(uRust>.5?1.-smoothstep(.7,.88,gB.b):1.);
+        #endif`)
       .replace('#include <normal_fragment_maps>', `vec3 tn=vec3((gB.xy*2.-1.),0.); tn.xy+=gDet; tn.xy*=1.-gWater; tn.z=sqrt(max(.04,1.-dot(tn.xy,tn.xy))); normal=normalize(gTB*tn);`)
       .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + LIGHT)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>

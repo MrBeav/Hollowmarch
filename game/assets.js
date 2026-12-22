@@ -1,0 +1,16 @@
+// Loads scanned materials and gear (Poly Haven, CC0). Everything else in the game is still generated in code.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EXT } from './materials.js';
+export const GEAR = {}; // name -> [{ m: material key, g: geometry }]
+const MATS = ['corroded', 'rust', 'leather', 'linen', 'hessian'], MODELS = ['estoc', 'mace', 'warhammer', 'shield'];
+export async function loadAssets(aniso, onStep) {
+  const T = new THREE.TextureLoader(), G = new GLTFLoader(), at = p => new URL('./assets/' + p, import.meta.url).href; let done = 0, total = 0;
+  const track = p => { total++; return p.then(r => { onStep(++done / total); return r; }); };
+  const set = async (path, tile) => { const [c, n, r] = await Promise.all(['c', 'n', 'r'].map(s => track(T.loadAsync(at(`${path}_${s}.webp`)))));
+    for (const t of [c, n, r]) { t.anisotropy = aniso; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = tile; } c.colorSpace = THREE.SRGBColorSpace; return { c, n, r, flip: tile ? 1 : -1 }; };
+  await Promise.all([...MATS.map(async k => { EXT[k] = await set('mat/' + k, true); }), ...MODELS.map(async k => {
+    const f = await track(G.loadAsync(at(`gear/${k}.glb`))), parts = []; f.scene.updateMatrixWorld(true); f.scene.traverse(o => { if (o.isMesh) parts.push({ m: 'g_' + o.userData.mat, g: o.geometry.clone().applyMatrix4(o.matrixWorld) }); });
+    for (const p of parts) { for (const a in p.g.attributes) if (!['position', 'normal', 'uv'].includes(a)) p.g.deleteAttribute(a); p.g = p.g.index ? p.g.toNonIndexed() : p.g; p.g.userData.raw = true; }
+    GEAR[k] = parts; await Promise.all([...new Set(parts.map(p => p.m))].map(async m => { EXT[m] ||= await set('gear/' + m.slice(2), false); })); })]);
+}

@@ -15,7 +15,7 @@ Open the link in Chrome or Edge on a PC with a graphics card, and click **Enter 
 
 ## About
 
-The game is built on [Three.js](https://threejs.org) (WebGL 2). Every texture, model and sound is generated in code, so there are no asset files.
+The game is built on [Three.js](https://threejs.org) (WebGL 2). The dungeon, stone textures and sound are generated in code. Weapons, shields, leather, cloth and rusted metal are scanned assets; see [CREDITS.md](CREDITS.md).
 
 ## Controls
 
@@ -54,6 +54,7 @@ GitHub Pages serves the `main` branch, so every push to `main` updates the live 
 | `game/actors.js` | Enemy models, stats and animation, first-person arms |
 | `game/textures.js` | Texture generator, up to 4096×4096 |
 | `game/materials.js` | Surface shader: parallax, puddles, torch shadows |
+| `game/assets.js` | Loads the scanned gear and materials in `game/assets/` |
 | `game/post.js` | Fog, ambient occlusion, reflections, bloom and colour |
 | `game/fx.js` | Flames, dust, particles and sound |
 
