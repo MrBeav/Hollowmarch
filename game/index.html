@@ -14,6 +14,7 @@ p{margin:0;max-width:33em;color:var(--dim)}button,select,input{font:inherit;colo
 button{display:block;background:none;border:0;padding:9px 0;min-height:44px;text-align:left;font-size:22px;cursor:pointer;width:max-content;color:var(--ink)}button:hover,button:focus-visible{color:var(--fire);outline:none;text-shadow:0 0 22px #ff7a2a88}button:focus-visible{text-decoration:underline;text-underline-offset:6px}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 20px;margin:6px 0;font-size:16px;color:var(--dim)}dt{color:var(--ink);font-weight:700}dd{margin:0}
 .set{display:grid;grid-template-columns:170px 220px;gap:8px 16px;align-items:center}select{background:#1d1713;border:1px solid #4d3d30;padding:8px;min-height:40px}input[type=range]{accent-color:var(--fire);width:100%}
+#studio{position:absolute;right:30px;bottom:26px;display:flex;align-items:center;gap:14px;font-size:16px;line-height:1.2;color:var(--dim)}#studio strong{display:block;font-size:21px;color:var(--ink)}#studio img{display:block}
 #load i{display:block;height:3px;width:min(420px,70vw);background:#33271e}#load i b{display:block;height:100%;width:0;background:var(--fire)}
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 4px #000}
 #x{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#fff9;box-shadow:0 0 3px #000}
@@ -35,7 +36,7 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 20px;margin:6px 0;
 <canvas id="map" width="380" height="380"></canvas><div id="fps"></div><div id="msg"></div><div id="ask"></div><div id="log"></div><div id="nums"></div>
 <div id="bars"><div id="stat"></div><div class="bar hp" style="--c:var(--blood)"><b></b><span></span></div><div class="bar" style="--c:var(--moss)"><b></b></div><div class="bar" style="--c:var(--ice)"><b></b></div></div>
 <div id="belt"><div><kbd>Q</kbd><svg viewBox="0 0 44 44"><path d="M17 4h10v9l8 14a9 9 0 0 1-8 13H17a9 9 0 0 1-8-13l8-14z" fill="#2a1a16" stroke="#cbb89b" stroke-width="2"/><path d="M12 26h20l2 4a7 7 0 0 1-7 8H17a7 7 0 0 1-7-8z" fill="#c22c22"/></svg><span id="pots"></span></div><div><kbd>F</kbd><svg viewBox="0 0 44 44"><path d="M22 3c3 9 12 12 12 24a12 12 0 0 1-24 0c0-7 5-9 6-15 3 2 4 5 4 8 2-4 3-10 2-17z" fill="#ff8a3c"/><path d="M22 22c1 5 6 6 6 11a6 6 0 0 1-12 0c0-4 5-6 6-11z" fill="#ffe0a0"/></svg><span id="bolt"></span></div></div></div>
-<section class="scr" id="load"><h1>Hollowmarch</h1><p id="lt">Quarrying stone…</p><i><b></b></i></section>
+<section class="scr" id="load"><h1>Hollowmarch</h1><p id="lt">Quarrying stone…</p><i><b></b></i><div id="studio"><img src="./studio-logo.png" alt="" width="84" height="84"><span>Created by<strong>Beaver Games Studios</strong></span></div></section>
 <section class="scr" id="menu" hidden><h1>Hollowmarch</h1><p>The dead keep the keys down here. Take a torch, find each floor's Keybearer, and go deeper until you meet the Horned Warden.</p>
 <div><button id="go">Enter the dungeon</button><button id="cont" hidden>Continue</button><button id="opt">Settings</button></div>
 <dl><dt>W A S D</dt><dd>Move, with Shift to run and Space to dodge</dd><dt>Left mouse</dt><dd>Swing. Hold for a heavy blow</dd><dt>Right mouse</dt><dd>Block. Time it late to parry</dd><dt>F, Q, E</dt><dd>Firebolt, drink potion, interact</dd></dl></section>
