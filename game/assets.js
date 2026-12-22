@@ -6,7 +6,7 @@ export const GEAR = {}; // name -> [{ m: material key, g: geometry }]
 export const ARM = {}; // the player's arm: header, buffers and wound maps
 export const FOE = {}, LOW = {}; // LOW: light version for shadows and distance
 // // sculpted skeleton: one entry per bone, plus simulated cloth
-const MATS = ['corroded', 'rust', 'leather', 'linen', 'hessian'], MODELS = ['estoc', 'mace', 'warhammer', 'shield'];
+const MATS = ['corroded', 'rust', 'leather', 'linen', 'hessian', 'branch'], MODELS = ['estoc', 'mace', 'warhammer', 'shield'];
 export async function loadAssets(aniso, onStep) {
   const T = new THREE.TextureLoader(), G = new GLTFLoader(), at = p => new URL('./assets/' + p, import.meta.url).href; let done = 0, total = 0;
   const track = p => { total++; return p.then(r => { onStep(++done / total); return r; }); };
