@@ -1,0 +1,110 @@
+// One surface shader for the whole game: packed textures, parallax depth, puddles,
+// and light read from a baked grid, so a hundred torches cost the same as one.
+import * as THREE from 'three';
+export const U = { uL0:{value:null}, uL1:{value:null}, uL2:{value:null}, uGI:{value:1}, uTime:{value:0}, uWall:{value:new THREE.Color(1,1,1)}, uWet:{value:.5}, uPom:{value:1}, uDet:{value:0}, uPsh:{value:0}, uT1:{value:new THREE.Vector4()}, uT2:{value:new THREE.Vector4()}, uT3:{value:new THREE.Vector4()} };
+export let TEX = null; const live = new Set(); // swap textures under every material without rebuilding them
+export const setTex = t => { const old = TEX; TEX = t; for (const m of live) { m.own.uA.value = t[m.tex].a; m.own.uB.value = t[m.tex].b; if (m.own.uDA) { m.own.uDA.value = t.carved.a; m.own.uDB.value = t.carved.b; } } if (old) for (const k in old) old[k].rt.dispose(); };
+const VH = `varying vec2 vT; varying vec3 vWP;`;
+const FH = /* glsl */`varying vec2 vT; varying vec3 vWP;
+uniform sampler2D uA,uB,uL0,uL1,uL2; uniform float uGI,uTime,uWet,uPom,uDepth,uRust; uniform vec3 uWall; uniform float uDet,uPsh; uniform sampler2D uDA,uDB; uniform vec4 uT1,uT2,uT3; vec2 gDx,gDy,gDet=vec2(0);
+float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
+mat3 cot(vec3 N,vec3 p,vec2 uv){vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(uv),d=dFdy(uv);vec3 q=cross(b,N),r=cross(N,a);vec3 T=q*c.x+r*d.x,B=q*c.y+r*d.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));return mat3(T*m,B*m,N);}
+vec2 gUv; vec4 gA,gB; float gWater=0.; mat3 gTB; vec4 gAmb;
+`;
+const SURF = /* glsl */`
+ { vec3 N0=normalize(vNormal)*(gl_FrontFacing?1.:-1.); gTB=cot(N0,-vViewPosition,vT); gUv=vT; vec2 ddx=dFdx(vT),ddy=dFdy(vT);
+ #ifdef POM
+  float vd=length(vViewPosition), fade=(1.-smoothstep(7.,13.,vd))*uPom;
+  if(fade>.01){ vec3 V=normalize(normalize(vViewPosition)*gTB); float nl=mix(26.,9.,clamp(abs(V.z),0.,1.));
+   vec2 dl=-V.xy/max(abs(V.z),.22)*uDepth*fade/nl; float st=1./nl,ly=0.,hp=0.,hc=1.-textureGrad(uA,gUv,ddx,ddy).a;
+   for(int i=0;i<27;i++){ if(ly>=hc)break; hp=hc-ly; gUv+=dl; ly+=st; hc=1.-textureGrad(uA,gUv,ddx,ddy).a; }
+   float af=ly-hc; gUv-=dl*clamp(af/max(af+hp,1e-4),0.,1.); }
+ #endif
+  gA=textureGrad(uA,gUv,ddx,ddy); gB=textureGrad(uB,gUv,ddx,ddy); gDx=ddx; gDy=ddy; }
+ #ifdef DET
+  float dk=uDet*(1.-smoothstep(2.,6.,length(vViewPosition))); if(dk>.01){ vec2 du=gUv.yx*5.7+.37; vec4 dA=textureGrad(uDA,du,gDx.yx*5.7,gDy.yx*5.7); gDet=(textureGrad(uDB,du,gDx.yx*5.7,gDy.yx*5.7).yx*2.-1.)*dk*.55; gA.rgb*=mix(1.,.72+.42*dA.a,dk); }
+ #endif
+ vec3 alb=gA.rgb;
+ #ifdef WORLD
+  float mac=ns(vWP.xz*.31+vWP.y*.27)*.6+ns(vWP.zx*.93+vWP.y*.8)*.4; alb*=uWall*mix(.68,1.22,mac);
+  alb*=mix(1.,mix(.5,1.,smoothstep(.0,1.1,vWP.y+ns(vWP.xz*2.+vWP.y)*.5-.25)),step(.02,vWP.y));
+  float ms=smoothstep(.56,.8,ns(vWP.xz*.5+vWP.y*.6+9.)*.65+ns(vWP.xz*4.+vWP.y*4.)*.35)*uWet*smoothstep(.75,.35,gA.a); alb=mix(alb,vec3(.045,.06,.022),ms*.75);
+ #endif
+ #ifdef WET
+  float pw=smoothstep(.5,.72,ns(vWP.xz*.42+3.)*.75+ns(vWP.xz*1.7)*.25)*uWet; gWater=smoothstep(-.06,.1,pw*1.05-gA.a*.9-.0)*step(.01,pw);
+  alb*=mix(1.,.42,max(gWater,pw*.6));
+ #endif
+ #ifdef EMBER
+  totalEmissiveRadiance*=pow(1.-gA.a,3.)*9.*(.6+.6*ns(vWP.xy*9.+uTime*.7));
+ #endif
+ diffuseColor.rgb*=alb;`;
+const LIGHT = /* glsl */`
+ { vec3 gN=inverseTransformDirection(normalize(vNormal),viewMatrix); vec2 g=(vWP.xz+gN.xz*.32)*uGI; vec4 c0=texture2D(uL0,g),c1=texture2D(uL1,g); gAmb=texture2D(uL2,g);
+  #ifdef VM
+   reflectedLight.directDiffuse*=.055; reflectedLight.directSpecular*=.06;
+  #else
+   { float mx=max(reflectedLight.directDiffuse.r,max(reflectedLight.directDiffuse.g,reflectedLight.directDiffuse.b)); reflectedLight.directDiffuse/=1.+mx*.45; } // the eye adapts to stone right beside the flame
+  #endif
+  vec3 dP=c1.xyz-vWP; float d2=dot(dP,dP),dm=dot(c1.xz-vWP.xz,c1.xz-vWP.xz)+pow(c1.y-1.5,2.);
+  float fl=.9+.13*ns(vec2(uTime*7.,floor(c1.x*.5)+floor(c1.z*.5)*17.))+.05*sin(uTime*19.+c1.x);
+  vec3 col=c0.rgb*clamp((dm+.3)/(d2+.3),0.,3.5)*fl; float w=clamp(c0.a,0.,1.);
+  #if defined(USE_SHADOWMAP) && NUM_POINT_LIGHT_SHADOWS > 3
+   if(receiveShadow){ // the three nearest wall torches cast live shadows onto the baked light
+    #define TSH(I,T) { float mt=T.w*smoothstep(2.6,.5,distance(c1.xyz,T.xyz)); if(mt>.01){ PointLightShadow ps=pointLightShadows[I]; col*=mix(1.,getPointShadow(pointShadowMap[I],ps.shadowMapSize,ps.shadowIntensity,ps.shadowBias,ps.shadowRadius,vPointShadowCoord[I],ps.shadowCameraNear,ps.shadowCameraFar),mt*.92); } }
+    TSH(1,uT1) TSH(2,uT2) TSH(3,uT3) }
+  #endif
+  #ifdef POM
+   if(uPsh>.5 && length(vViewPosition)<9.){ // stones shade each other
+    vec3 Lt=normalize((viewMatrix*vec4(dP,0.)).xyz)*gTB; if(Lt.z>.03){ vec2 sl=Lt.xy/max(Lt.z,.16)*uDepth*(1.-gA.a)/9.; float hh=gA.a,o=0.; for(int i=1;i<10;i++){ float q=hh+(1.-hh)*float(i)/9.; o=max(o,textureGrad(uA,gUv+sl*float(i),gDx,gDy).a-q-.015); } col*=1.-clamp(o*9.,0.,.8)*(1.-smoothstep(6.,9.,length(vViewPosition))); } }
+  #endif
+  IncidentLight bl; bl.color=col*w; bl.direction=normalize((viewMatrix*vec4(dP,0.)).xyz); bl.visible=true;
+  RE_Direct(bl,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+  float up=.72+.28*gN.y*.5; float cor=mix(.35,1.,smoothstep(.1,.75,gAmb.a));
+  irradiance+=(gAmb.rgb+col*(1.-w)*.45)*cor*up; }`;
+export function surf(tex, o = {}) {
+  const m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, metalness: o.metal ?? 0, roughness: 1, side: o.side ?? THREE.FrontSide, envMapIntensity: 1 });
+  const d = m.defines; if (o.pom) d.POM = 1; if (o.world) d.WORLD = 1; if (o.wet) d.WET = 1; if (o.vm) d.VM = 1; if (o.web) { d.WEB = 1; m.transparent = true; m.depthWrite = false; }
+  const own = { uA:{value:TEX[tex].a}, uB:{value:TEX[tex].b}, uDepth:{value:o.pom || 0}, uRust:{value:o.metal ? 1 : 0} };
+  if (['wall', 'floor', 'cobble', 'carved'].includes(tex) && !o.vm) { d.DET = 1; own.uDA = { value: TEX.carved.a }; own.uDB = { value: TEX.carved.b }; } // grain of raw stone up close
+  if (o.wall) own.uWall = { value: o.wall };
+  if (o.glow) { m.emissive.set(o.glow); m.emissiveIntensity = o.glowI ?? 1; if (!o.soft) d.EMBER = 1; }
+  const reg = { own, tex }; live.add(reg); m.addEventListener('dispose', () => live.delete(reg));
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U, own);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VH).replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 wp_=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+       wp_=instanceMatrix*wp_;
+      #endif
+      vWP=(modelMatrix*wp_).xyz; vT=uv;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FH)
+      .replace('#include <map_fragment>', SURF)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(gB.b,.045,gWater);`)
+      .replace('#include <metalnessmap_fragment>', `float metalnessFactor=metalness*(uRust>.5?1.-smoothstep(.7,.88,gB.b):1.);`)
+      .replace('#include <normal_fragment_maps>', `vec3 tn=vec3((gB.xy*2.-1.),0.); tn.xy+=gDet; tn.xy*=1.-gWater; tn.z=sqrt(max(.04,1.-dot(tn.xy,tn.xy))); normal=normalize(gTB*tn);`)
+      .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + LIGHT)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        radiance*=(gAmb.rgb*1.15+vec3(.05))*mix(1.,.22,gWater); iblIrradiance*=0.;`)
+      .replace('#include <aomap_fragment>', `float ao_=mix(gB.a,1.,gWater*.7); reflectedLight.indirectDiffuse*=ao_; reflectedLight.indirectSpecular*=ao_*ao_; reflectedLight.directDiffuse*=mix(1.,ao_,.55); reflectedLight.directSpecular*=ao_;`)
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+        gl_FragColor.a=1.;
+        #ifdef WET
+         gl_FragColor.a=1.-max(gWater,.0); // tells the reflection pass where the water is
+        #endif
+        #ifdef WEB
+         { vec2 w=vT; float r=length(w),an=atan(w.y,max(w.x,1e-4))/1.5708*7.,sag=(r+.06*sin(fract(an)*3.1416))*10.;
+          float px=max(fwidth(w.x),fwidth(w.y))+1e-5, dr=abs(fract(an+.5)-.5)*r*.2244, dg=abs(fract(sag)-.5)*.1, th=.0075; // strand distances, in web widths
+          float l=max(1.-smoothstep(th*.5,th*.5+px*1.2,dr),(1.-smoothstep(th*.4,th*.4+px*1.2,dg))*step(.3,hs(floor(vec2(an+20.,sag)))+.4*(1.-r)))*step(r,.96)*min(1.,.35+th/px);
+          l=max(l,.10*step(r,.9)*ns(w*9.)); if(l<.02)discard; gl_FragColor=vec4(gl_FragColor.rgb*3.2+gAmb.rgb*.25+vec3(.11,.105,.095),l*.85); }
+        #endif`);
+  };
+  m.customProgramCacheKey = () => 'surf' + JSON.stringify(d);
+  return m;
+}
+export const glow = (r, g, b) => { const m = new THREE.MeshBasicMaterial({ toneMapped: false }); m.color.setRGB(r, g, b, THREE.LinearSRGBColorSpace); return m; };
+export function environment(renderer) { // small dark room with warm lamps: gives metal something to reflect
+  const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.BoxGeometry(10, 6, 10), new THREE.MeshBasicMaterial({ color: 0x2b2723, side: THREE.BackSide })));
+  for (const [x, y, z, k] of [[-4, 1, 0, 14], [4, 1, 2, 10], [0, 1.4, -4.4, 18], [1, 2.7, 1, 3]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(.55, 12, 8), glow(k, k * .8, k * .6)); m.position.set(x, y, z); s.add(m); }
+  const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, .02).texture; p.dispose(); return t;
+}

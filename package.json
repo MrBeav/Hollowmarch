@@ -1,0 +1,12 @@
+{
+  "name": "hollowmarch",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "First-person dungeon crawler for PC, built with Three.js",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "python3 tests/playthrough.py"
+  },
+  "devDependencies": { "three": "0.180.0" }
+}
