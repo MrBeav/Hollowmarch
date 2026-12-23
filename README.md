@@ -58,6 +58,7 @@ GitHub Pages serves the `main` branch, so every push to `main` updates the live 
 | `game/hands.js` | First-person hand animations: drinking, opening, praying, fidgets |
 | `game/camp.js` | The camp fire on the title screen |
 | `game/actors.js` | Enemy models, stats and animation, the torch |
+| `game/interface.css` | The look of the menus, HUD, boon cards, loading screen and equipment panel |
 | `game/body.js` | The player's body: walking legs, torso, torn and bloodied clothes, belt potions, slots for armour |
 | `game/arms.js` | The player's arms: grip, elbow solving, cuts, lost fingers and a lost hand |
 | `game/spaces.js` | Height map, hand-made rooms, stairs, pits, water, traps and secret rooms. New rooms are drawn as letters in `PIECES` |
