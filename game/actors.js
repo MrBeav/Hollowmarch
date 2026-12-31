@@ -126,6 +126,27 @@ function revenant(v, FOE = HIGH) {
       }
     }
   }
+  if(v.frostwatch){
+    // Split crown on the brow, a silver gorget and a quiver on the spine.
+    const fit=(b,m,g,...args)=>o.push({b,m,g:at(g,...args)});
+    fit('head','iron',new THREE.TorusGeometry(.139,.013,8,36),0,1.675,-.007,Math.PI/2);
+    for(let j=-2;j<=2;j++){
+      const a=j*.52,h=.178-.034*Math.abs(j);
+      const dx=Math.sin(a),dz=Math.cos(a);
+      fit('head','iron',new THREE.ConeGeometry(.031,h,5),dx*.142,1.677+h*.43,dz*.142-.007,.14*dz,0,-.14*dx);
+      fit('head','eyeCold',new THREE.OctahedronGeometry(.012),dx*.154,1.683,dz*.154-.007);
+    }
+    fit('chest','iron',new THREE.TorusGeometry(.16,.019,7,32),0,1.419,0,1.37,0,0);
+    fit('chest','eyeCold',new THREE.OctahedronGeometry(.029),0,1.365,.155);
+    const quiver=(m,g,x,y,z)=>fit('chest',m,g.translate(x,y,z).rotateZ(-.28),.115,1.26,-.206);
+    quiver('leather',new THREE.CylinderGeometry(.092,.069,.48,18),0,0,0);
+    for(const y of [-.21,.145,.22])quiver('gold',new THREE.CylinderGeometry(.096,.096,.013,18),0,y,0);
+    for(let j=-1;j<=1;j++){
+      const y=.47-.05*Math.abs(j);
+      quiver('wood',new THREE.CylinderGeometry(.005,.005,.3,6),j*.047,y-.12,0);
+      quiver('eyeCold',new THREE.OctahedronGeometry(.017).scale(1,3,.45),j*.047,y,0);
+    }
+  }
   if (v.tide) {
     // The iron wheel is strapped to the back plate. Its halo and crown remain
     // skinned to different joints when the wearer turns his head or falls.
@@ -208,6 +229,9 @@ function compile(def) { const names = Object.keys(def.bones), by = {}; for (cons
   const ms = Object.keys(by), g = mergeGeometries(ms.map(m => mergeGeometries(by[m])), true); return { g, ms, names, bones: def.bones }; }
 export const KINDS = {
   skeleton: { hp: 46, dmg: 13, sp: 2.5, r: .38, reach: 1.75, wind: .62, rec: .75, xp: 14, scale: 1.06, human: 1, name: 'Restless Bones', vars: [{ shield: 1, rags: 1 }, { helm: 1, rags: 1 }, { helm: 1, shield: 1 }, { weapon: 'mace', hood: 1 }, { weapon: 'warhammer', helm: 1, rags: 1 }, { hood: 1 }, { shield: 1, hood: 1 }] },
+  frostwatch: {hp:68,dmg:17,sp:2.25,r:.41,reach:15,wind:1.38,rec:1.65,xp:36,scale:1.13,
+    human:1,ranged:1,bow:1,name:'Frostbound Archer',
+    vars:[{weapon:'bow',hood:1,armor:1,plate:'black',eye:'eyeCold',frostwatch:true}]},
   archer: { hp: 34, dmg: 12, sp: 2.4, r: .38, reach: 14, wind: 1.05, rec: 1.3, xp: 18, scale: 1.04, human: 1, name: 'Hollow Archer', ranged: 1, bow: 1, vars: [{ weapon: 'bow', hood: 1 }] },
   spider: { hp: 28, dmg: 9, sp: 4.3, r: .5, reach: 2.1, wind: .55, rec: .65, xp: 12, scale: 1, name: 'Crypt Weaver', lunge: 1, h: .6 },
   lockkeeper: { hp:165, dmg:22, sp:1.94, r:.58, reach:2.55, wind:1.06, rec:1.1, xp:56,

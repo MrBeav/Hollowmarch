@@ -454,6 +454,33 @@ export function generate(seed, depth, planOnly = false) {
   let last = []; for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (open(x, z) && room[id(x, z)] < 0) { const e = dirs.find(([a, b]) => !isOpen(x + a, z + b)); if (e && F.o[id(x, z)] === ' ' && last.every(q => Math.hypot(q[0] - x, q[1] - z) > 4.2)) { last.push([x, z]); torch(x * C + 1.5 + e[0] * 1.5, 2.0, z * C + 1.5 + e[1] * 1.5, -e[0], -e[1]); } }
   // archers like a view: send some up to the galleries
   for (const q of spawns) if (q.kind === 'archer' && !q.set) { const o = rooms[room[id(q.x / C | 0, q.z / C | 0)]]; if (!o?.shape) continue; for (let z = o.z; z < o.z + o.d; z++) for (let x = o.x; x < o.x + o.w; x++) { const X = x * C + 1.5, Z = z * C + 1.5; if ('12'.includes(F.k[id(x, z)]) && spawns.every(s => Math.hypot(s.x - X, s.z - Z) > 1.6)) { q.x = X; q.z = Z; } } }
+  // Promote one marksman in place, without advancing either generation stream.
+  const nest=spawns.find(q=>q.kind==='archer'&&!q.set)||spawns.find(q=>q.kind==='archer');
+  if(nest){
+    nest.frostwatch=true;
+    const frost=rng(seed*331+depth*191);
+    const shards=[];
+    for(let i=0;i<11;i++){
+      const a=i*2.4,h=.09+.33*frost(),r=.05+.24*frost();
+      const g=new THREE.OctahedronGeometry(1).scale(.042,h*.66,.05);
+      shards.push({m:i%3?'fungus':'sealDark',g:at(g,r*Math.cos(a),h*.35,r*Math.sin(a),.39*Math.sin(a),a,.28*Math.cos(a))});
+    }
+    const ice=proto(shards);
+    const x0=nest.x/C|0,z0=nest.z/C|0;
+    for(const [a,b] of [[1,0],[0,-1],[-1,0],[0,1]]){
+      for(let i=0;i<4;i++){
+        const x=x0+a*i,z=z0+b*i;
+        if(!open(x,z))break;
+        if(isOpen(x+a,z+b))continue;
+        const px=(x+.5)*C+a*1.15,pz=(z+.5)*C+b*1.15,y=F.at(px,pz);
+        if(y<-.4||!Number.isFinite(y))break;
+        for(const side of [-1,0,1])
+          add(ice,px+b*side*.63,y,pz-a*side*.63,frost()*6,side ? .64 : 1.12);
+        light(px-a*.25,y+.46,pz-b*.25,.47,[.16,.64,1],5);
+        break;
+      }
+    }
+  }
   // behind the false walls: a chest, candles, and whoever was walled in
   // The seventh fare. Local +Z faces the passage. Keep decorative randomness
   // separate so revisiting a saved seed never moves loot or monsters.
