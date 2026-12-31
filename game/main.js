@@ -1,4 +1,5 @@
-import {createChart} from './chart.js?v=letters-1';
+import {assignPatrols,savePatrols,restorePatrols,brief,engage,casualty,tactics} from './patrols.js?v=watch-1';
+import {createChart} from './chart.js?v=watch-1';
 import {aimedAt,parry,tickDuel,commitAttack,feedback,swordMotion,duelHUD} from './duel.js';
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
@@ -74,12 +75,29 @@ const PERKS = [['Oxblood', 'Gain 25 maximum health and heal it now.', p => { p.m
 let oldW = null; const sweepOld = () => { if (oldW) dispose(oldW); oldW = null; };
 function clearCombatFX() { burning.clear(); U.uContactCount.value=0; combatFX.clear(); trail?.clear(); foeTrail?.clear(); }
 function groundFX(x,z,r,kind='dust',life=.6) { if (!W.open(x / C | 0,z / C | 0)) return; const y=W.fy(x,z); if (Number.isFinite(y) && y>-2) combatFX.ground(new V3(x,y+.045,z),r,kind,life); }
+// A shared open brass crown above each captain, depth tested against the room.
+const crestRing=new THREE.TorusGeometry(.205,.016,6,24);
+const crestPoint=new THREE.OctahedronGeometry(.054);
+const brassLight=new THREE.MeshBasicMaterial({color:0xffcb58});
+function markCaptain(e){
+  const g=e.crest=new THREE.Group();
+  const ring=new THREE.Mesh(crestRing,brassLight);
+  ring.rotation.x=Math.PI/2;g.add(ring);
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3,m=new THREE.Mesh(crestPoint,brassLight);
+    m.position.set(.205*Math.sin(a),.061,.205*Math.cos(a));
+    m.scale.y=i%2?1.25:2;g.add(m);
+  }
+  g.position.y=2.22;e.mesh.add(g);
+}
 function build(depth) {
   clearCombatFX(); resetActorTorches(); arrive.t && clearTimeout(arrive.t); if (W) { W.blade?.removeFromParent(); scene.remove(W.group); sweepOld(); emptyOut(W); oldW = W; } foes.forEach(e => { scene.remove(e.mesh); e.loose?.forEach(d => d.b.removeFromParent()); e.mesh.skeleton.dispose(); }); bolts.forEach(b => objs.remove(b.m)); objs.clear(); if (gone && lash > 0) { lash = 0; arms.L.stage = 2; arms.L.show(); } gone = null; foes = []; bolts = []; items = []; chests = [];
   phys?.free(); phys = null; decals?.clear(); waves?.clear(); W = generate(P.seed, depth); U.uMill.value.set(W.works?.x??-100,W.works?.z??-100,1,1); U.uToll.value.z = -100; for (const v of [...U.uFootWaves.value,...U.uImpacts.value]) v.z = -100; phys = new Props(W, bits ||= new Bits()); scene.add(bits.group); post.floor(W, N * 8); W.mats.beam.visible = !Q[S.q].shaft; W.moons = W.skies.slice(); W.bell = W.chests.find(c => c.bell); W.ledger = W.rooms.find(o => o.ledger)?.ledger; post.fx.uTC.value.set(...W.th.torch); activate(W); scene.add(W.group); flames.set([...W.flames, [0, -9, 0, .3]], W.th.torch); post.fx.uDens.value = W.th.dens; dust.mesh.material.uniforms.uE.value = depth % 3 === 0 ? 1 : 0; dust.mesh.material.uniforms.uMood.value=W.th.look||0;
   W.spawns.forEach((s, i) => { const e = makeEnemy(s.frostwatch?'frostwatch':s.kind,i,depth);
     if(s.frostwatch){e.kind='archer';e.frostwatch=true;e.volley=0;}
     e.spawnIndex=i; e.x = s.x; e.z = s.z; e.home = [s.x, s.z]; e.y = W.fy(s.x, s.z); e.safe = [s.x, s.z]; e.mesh.position.set(s.x, e.y, s.z); pose(e, 1); scene.add(e.mesh); foes.push(e); });
+  assignPatrols(W,foes,e=>Math.floor(e.x/C)+N*Math.floor(e.z/C));
+  for(const e of foes)if(e.captain)markCaptain(e);
   W.chests.forEach(c => { const b = makeChest(); b.g.position.set(c.x, c.y || 0, c.z); b.g.rotation.y = c.ry; objs.add(b.g); chests.push({ ...c, ...b, open: 0, t: 0 }); });
   const s = W.start; P.x = s.cx * C + 1.5; P.z = s.cz * C + 1.5; collide(W, P, .5); let best = -1; for (let i = 0; i < 32; i++) { const a = i / 32 * 6.283; let d = 0; while (d < 25 && los(W, P.x, P.z, P.x - Math.sin(a) * d, P.z - Math.cos(a) * d)) d += .6; if (d > best) { best = d; P.yaw = a; } } P.pitch = 0; P.gy = P.vy = 0; P.safe = [P.x, P.z]; P.vx = P.vz = 0; P.key = false; P.depth = depth;
   if (bellPreview && P.atMill && W.works) {
@@ -108,7 +126,7 @@ function snapshotRun(){
   return {
     version:1,when:Date.now(),player,location:w?.inside?'Tideworks':W.th.name,
     motion:fields(motion||{},'cd cinder regen'),lash,
-    map:Array.from(seenCells),pin:W.pin,tolled:!!W.tolled,
+    patrols:savePatrols(W),map:Array.from(seenCells),pin:W.pin,tolled:!!W.tolled,
     chests:chests.map(c=>fields(c,'open out t')),
     walls:W.secrets.map(s=>fields(s,'c hp gone read')),
     altars:W.rooms.map(o=>!!o.altar?.used),
@@ -224,6 +242,7 @@ function restoreManual(data){
     e.loose=[];
     pose(e,.016);foes.push(e);
   }
+  restorePatrols(W,foes,data.patrols);
   for(const e of native)if(!foes.includes(e)){scene.remove(e.mesh);e.mesh.skeleton.dispose();}
   for(const q of data.loot){
     const it=drop(q.k,q.x,q.z,null,q);
@@ -514,6 +533,12 @@ function interact() { if (state !== 'play' || !hold || hands.busy()) return; con
 function strike() { // sword arc: enemies, then breakables, then bare stone
   const a = anim(), reach = a.heavy ? 2.75 : 2.45, d = dir(), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let any = false; const wide = a.thrust ? .90 : a.heavy ? .55 : .62;
   for (const e of foes) { if (!e.alive) continue; const dx = e.x - P.x, dz = e.z - P.z, l = Math.hypot(dx, dz); if (l > reach + e.K.r || (dx * fx + dz * fz) / l < wide || Math.abs(e.y - P.gy) > 1.7 || !aimedAt(a,e) || !los(W,P.x,P.z,e.x,e.z)) continue; any = true; let m = bladePower(P.dmg) * (a.heavy ? 2.1 : a.combo === 2 ? 1.35 : 1) * (.9 + Math.random() * .2), c = Math.random() < P.crit; if(a.thrust) m *= 2.25; else if (e.st === 'stagger') m *= 1.4; if (c) m *= 1.9; const facing=-(dx*Math.sin(e.yaw)+dz*Math.cos(e.yaw))/(l||1);
+    if(e.missed&&e.st==='rec'){
+      m*=1.5;e.missed=false;
+      P.st=Math.min(P.stm,P.st+10);
+      log('Counter · +50% damage · +10 stamina');
+      snd.play('parry',...pan(e.x,e.z));
+    }
     const covered=e.shield&&!e.lost?.has('uL')&&e.st==='chase'&&e.brace>.58&&facing>.45&&!a.thrust;
     const broken=covered&&(a.heavy||e.rimTime>0);
     if(covered){
@@ -675,6 +700,12 @@ function smash(b, dx = 0, dz = 0, v = 1.5) {
   const r = Math.random(); if (r < .42) drop('gold', b.x, b.z); else if (r < .53) drop('potion', b.x, b.z); else if (r < .62) drop('mana', b.x, b.z); }
 function damage(e, m, d, crit, push = 1, zone = 'torso', side = 0) { if (!e.alive || e.st === 'roar') return; if (e.kind === 'boss' && e.st === 'stagger') m *= 1.25; m = Math.max(1, Math.round(m)); e.hp -= m; if (e.sp) { const c = Math.cos(e.yaw), s = Math.sin(e.yaw), lx = d.x * c - d.z * s, lz = d.x * s + d.z * c; react(e, zone, lx, lz, side || (Math.random() < .5 ? -1 : 1), (.5 + m / 40) * (push > 1.2 ? 1.5 : 1)); if (zone === 'legs') e.slow = 1.6; if (e.hp > 0 && e.kind === 'spider' && (push > 1.2 || crit || Math.random() < .3)) { const l = Object.keys(e.bones).filter(n => /^a\d/.test(n) && !e.lost?.has(n)); if (l.length > 4 && sever(e, l[Math.random() * l.length | 0], d, scene, .8)) snd.play('smash', ...pan(e.x, e.z), .4); } else if (e.hp > 0 && e.K.human && !e.K.cast && zone === 'torso' && !e.K.heavy && e.kind !== 'boss' && !e.K.bow && (push > 1.2 || crit) && e.hp < e.max * .6 && Math.random() < .55 && sever(e, 'uL', d, scene)) snd.play('smash', ...pan(e.x, e.z), .5); } e.seen = true; num(e, m, crit); const [p, g] = pan(e.x, e.z), plated = e.K.vars?.[0].armor && zone !== 'head'; snd.play('hit', p, g); if (plated) snd.play('block', p, g * .5); const h = e.y + (e.K.h || (zone === 'head' ? 1.6 : zone === 'legs' ? .6 : 1.2) * e.K.scale); combatFX.impact(new V3(e.x-d.x*e.K.r*.65,h,e.z-d.z*e.K.r*.65),{x:-d.x,z:-d.z},plated?'metal':e.kind==='spider'?'shell':'bone',crit?1.5:push>1.2?1.25:.85); sparks.burst(new V3(e.x - d.x * .25, h, e.z - d.z * .25), crit ? 26 : 15, 2.6, e.kind === 'spider' ? [.16, .22, .05] : [.30, .26, .20], e.kind === 'spider' ? -.05 : -.028, .6, 9, { x: d.x * .4, z: d.z * .4 }); { const n = Math.min(22, 4 + m * .16 | 0), px = e.x - d.x * e.K.r * .5, pz = e.z - d.z * e.K.r * .5; if (e.kind === 'spider') { decals.floor(MARK.splat, e.x + d.x * (.3 + Math.random() * .6), e.z + d.z * (.3 + Math.random() * .6), .35 + m * .008); } else { chips.burst(plated ? 'iron' : 'bone', px, h, pz, plated ? n * .4 : n, 2.3, plated ? .018 : .026, { x: d.x * .35, z: d.z * .35 }); if (crit || push > 1.2) sparks.burst(new V3(px, h, pz), 4, .6, [.13, .12, .10], -.4, .8, -.1); } } sparks.burst(new V3(e.x - d.x * .3, h, e.z - d.z * .3), 7, 3, [10, 5, 1.4], .011, .25, 6); const big = e.kind === 'boss' ? .1 : e.kind === 'keeper' || e.kind === 'brute' ? .35 : 1; e.kb.x += d.x * 4.2 * push * big; e.kb.z += d.z * 4.2 * push * big; if (e.kind !== 'boss' && e.st !== 'rise' && (push > 1.2 || (e.st !== 'strike' && Math.random() < .55 * big))) { e.st = 'stagger'; e.t = 0; e.sg = push > 1.2 ? .75 : .34; } if (e.hp <= 0) kill(e, d, push); foeBar(e); }
 function kill(e, d, push) { if (!e.alive) return; e.alive = false;
+  if(e.crest){
+    e.crest.visible=false;
+    sparks.burst(new V3(e.x,e.y+1.9,e.z),28,3,[9,5,.5],.016,.54,6);
+    snd.play('chain',...pan(e.x,e.z));
+  }
+  casualty(e,foes,P,log,snd);
   if(e.frostwatch){
     P.gold+=12;
     drop('mana',e.x,e.z);
@@ -699,9 +730,13 @@ function perk() { state = 'perk'; if (document.pointerLockElement) document.exit
 // it often opens mid-fight, so stray clicks are ignored for a moment and nothing is taken without a yes
 let perkAt = 0; function pick(n, t, f, card) { const no = () => { $('sure').hidden = true; $('cards').inert = false; card.focus(); }, at0 = performance.now() + (qs.has('test') ? 0 : 350); $('sn').textContent = `Take ${n}?`; $('sd').textContent = t; $('cards').inert = true; $('sure').hidden = false; $('no').onclick = no; $('sure').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); no(); } };
   $('yes').onclick = () => { if (performance.now() < at0) return; $('yes').onclick = null; f(P); P.max += 4; P.hp = Math.min(P.max, P.hp + 14); log(`${n} taken`); play(); }; $('no').focus(); }
-function hitPlayer(m, x, z, e, red = false) { const a = anim(); if (a.inv > 0 || P.hp <= 0) return; const dx = x - P.x, dz = z - P.z, l = Math.hypot(dx, dz) || 1, f = (dx * -Math.sin(P.yaw) + dz * -Math.cos(P.yaw)) / l; m *= 1 - P.arm;
-  if (a.block > .4 && f > .25 && P.st > 0) { if (a.bt < .24 && !red) { snd.play('parry'); if (e && e.kind !== 'boss') { e.st = 'stagger'; e.t = 0; e.sg = 1.5; } else if (e) { e.st = 'stagger'; e.t = 0; e.sg = .8; } parry(a,e); log('Parried'); stop = .08; P.st = Math.min(P.stm, P.st + 15); sparks.burst(new V3(P.x + dx / l * .8, P.gy+1.5, P.z + dz / l * .8), 26, 4, [12, 8, 3], .013, .4, 8); combatFX.impact(new V3(P.x+dx/l*.88,P.gy+1.36,P.z+dz/l*.88),{x:dx/l,z:dz/l},'parry',1.4); return; } P.st -= m * (red ? 2 : 1.15) * (arms.L.stage ? 1.3 : 1); a.regen = .7; m *= red ? .65 : P.st > 0 ? .12 : .6; a.kick = 1; if (red) { P.vx -= dx / l * 7; P.vz -= dz / l * 7; } snd.play('block'); combatFX.impact(new V3(P.x+dx/l*.85,P.gy+1.32,P.z+dz/l*.85),{x:dx/l,z:dz/l},'metal',red?1.2:.85); shake = Math.max(shake, .3); if (P.thorns && e) damage(e, P.thorns, { x: dx / l, z: dz / l }, false, .3); } else { snd.play('hurt'); shake = Math.max(shake, .55); hurt = Math.min(1, hurt + .55); P.vx -= dx / l * 3.5; P.vz -= dz / l * 3.5; }
+function hitPlayer(m, x, z, e, red = false, source=e) { let thornTarget; const a = anim(); if (a.inv > 0 || P.hp <= 0) return; const dx = x - P.x, dz = z - P.z, l = Math.hypot(dx, dz) || 1, f = (dx * -Math.sin(P.yaw) + dz * -Math.cos(P.yaw)) / l; m *= 1 - P.arm;
+  if (a.block > .4 && f > .25 && P.st > 0) { if (a.bt < .24 && !red) { snd.play('parry'); if (e && e.kind !== 'boss') { e.st = 'stagger'; e.t = 0; e.sg = 1.5; } else if (e) { e.st = 'stagger'; e.t = 0; e.sg = .8; } parry(a,e); log('Parried'); stop = .08; P.st = Math.min(P.stm, P.st + 15); sparks.burst(new V3(P.x + dx / l * .8, P.gy+1.5, P.z + dz / l * .8), 26, 4, [12, 8, 3], .013, .4, 8); combatFX.impact(new V3(P.x+dx/l*.88,P.gy+1.36,P.z+dz/l*.88),{x:dx/l,z:dz/l},'parry',1.4); return; } P.st -= m * (red ? 2 : 1.15) * (arms.L.stage ? 1.3 : 1); a.regen = .7; m *= red ? .65 : P.st > 0 ? .12 : .6; a.kick = 1; if (red) { P.vx -= dx / l * 7; P.vz -= dz / l * 7; } snd.play('block'); combatFX.impact(new V3(P.x+dx/l*.85,P.gy+1.32,P.z+dz/l*.85),{x:dx/l,z:dz/l},'metal',red?1.2:.85); shake = Math.max(shake, .3); if (P.thorns && e) thornTarget=e; } else { snd.play('hurt'); shake = Math.max(shake, .55); hurt = Math.min(1, hurt + .55); P.vx -= dx / l * 3.5; P.vz -= dz / l * 3.5; }
   if (S.gore) injure(m, dx / l, dz / l, red, a.block > .4 && f > .25);
+  if(m>0&&source?.squad?.id===2&&source.squad.left&&!source.squad.failed){
+    source.squad.failed=true;log('Iron Choir · Flawless bonus lost');
+  }
+  if(thornTarget)damage(thornTarget,P.thorns,{x:dx/l,z:dz/l},false,.3);
   P.hp -= m; if (P.hp <= 0) die(); }
 // blows land on whichever arm was nearer. Hard ones take fingers, and an unblockable one can take the hand that holds the torch
 function injure(m, dx, dz, red, blocked) { if (m < 3 || (blocked && !red)) return; const rx = dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw), left = P.hp - m; if (Math.random() < .55) body.cut(.45 + m / 60, foes.some(e => e.alive && e.kind === 'spider' && Math.hypot(e.x - P.x, e.z - P.z) < 2.6) || Math.random() < .3 ? 'legs' : Math.random() < .5 ? 'belly' : 'chest', rx > 0 ? 1 : -1); const k = Math.random() < .5 + rx * .4 ? 'R' : 'L', A = arms[k]; A.open(.5 + m / 60); if (m > P.max * .2) A.open(.4); const p = A.group.localToWorld(A.wrist.clone().lerp(A.elbow, .3)); sparks.burst(p, 10 + m * .3 | 0, 1.1, [.22, .008, .006], -.011, .7, 9);
@@ -838,9 +873,20 @@ const goal = () => {
 const pv = new V3(); function num(e, m, c) { pv.set(e.x, e.y + (e.kind === 'boss' ? 3 : e.K.h ? 1 : 1.75), e.z).project(cam); if (pv.z > 1) return; const d = document.createElement('div'); d.className = 'dmg' + (c ? ' crit' : ''); d.textContent = m; d.style.left = (pv.x * .5 + .5) * innerWidth + (Math.random() - .5) * 50 + 'px'; d.style.top = (.5 - pv.y * .5) * innerHeight + 'px'; $('nums').append(d); setTimeout(() => d.remove(), 800); }
 let fe, ft = 0; function foeBar(e) { fe = e; ft = 4; }
 const bars = [...document.querySelectorAll('#bars .bar b')], hpT = document.querySelector('#bars .hp span'), foeB = document.querySelector('#foe b'), last = {}; const put = (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } };
-function hud(dt) { duelHUD(anim()); [[P.hp, P.max], [P.st, P.stm], [P.mp, P.mpm]].forEach(([a, b], i) => put('b' + i, clamp(a / b, 0, 1).toFixed(3), v => bars[i].style.transform = `scaleX(${v})`)); put('hp', `${Math.ceil(P.hp)} / ${Math.round(P.max)}`, v => hpT.textContent = v); put('staminaValue', `${Math.ceil(P.st)} / ${Math.round(P.stm)}`, v => $('staminaValue').textContent = v); put('manaValue', `${Math.ceil(P.mp)} / ${Math.round(P.mpm)}`, v => $('manaValue').textContent = v);
+let patrolLabel;
+function hud(dt) {
+  if(!patrolLabel){
+    patrolLabel=document.createElement('div');
+    patrolLabel.style.cssText='position:absolute;top:94px;left:50%;transform:translateX(-50%);color:#ffda94;text-shadow:0 2px 4px black;font:16px Georgia;text-align:center;pointer-events:none';
+    $('foe').parentNode.append(patrolLabel);
+  }
+  const current=W.patrols.find(s=>s.left&&!s.failed&&s.time!=null)||
+    foes.find(e=>e.alive&&e.squad?.active&&e.los&&Math.hypot(e.x-P.x,e.z-P.z)<16)?.squad;
+  const note=current?current.name+' · '+brief(current):'';
+  if(patrolLabel.textContent!==note)patrolLabel.textContent=note;
+  duelHUD(anim()); [[P.hp, P.max], [P.st, P.stm], [P.mp, P.mpm]].forEach(([a, b], i) => put('b' + i, clamp(a / b, 0, 1).toFixed(3), v => bars[i].style.transform = `scaleX(${v})`)); put('hp', `${Math.ceil(P.hp)} / ${Math.round(P.max)}`, v => hpT.textContent = v); put('staminaValue', `${Math.ceil(P.st)} / ${Math.round(P.stm)}`, v => $('staminaValue').textContent = v); put('manaValue', `${Math.ceil(P.mp)} / ${Math.round(P.mpm)}`, v => $('manaValue').textContent = v);
   put('level', P.lvl, v => $('levelText').textContent = 'Level ' + v); put('gold', P.gold, v => $('goldText').textContent = v + ' gold'); put('xp', clamp(P.xp / need(P.lvl), 0, 1).toFixed(3), v => $('xpFill').style.transform = `scaleX(${v})`); put('weapon', P.wn, v => $('weaponText').textContent = v); put('damage', Math.round(bladePower(P.dmg)), v => $('damageText').textContent = v + ' damage'); put('ky', !!P.key, v => $('haskey').hidden = !v); put('po', P.pots, v => { $('pots').textContent = v + ' left'; $('pots').parentNode.classList.toggle('depleted', v <= 0); }); put('bo', P.anim?.cd > 0 ? 'Cooling' : P.anim?.cinder>0 ? 'Free' : P.mp < 20 ? 'No mana' : 'Ready', v => { $('bolt').textContent = v; $('bolt').parentNode.classList.toggle('depleted', v !== 'Ready' && v !== 'Free'); });
-  ft -= dt; put('fo', ft > 0 && fe ? fe.K.name : '', v => { $('foe').hidden = !v; $('foe').children[0].textContent = v; }); put('boss', !!(ft > 0 && (fe?.kind === 'boss' || fe?.lockkeeper)), v => $('foe').classList.toggle('boss', v)); if (fe) put('fh', clamp(fe.hp / fe.max, 0, 1).toFixed(3), v => foeB.style.transform = `scaleX(${v})`); put('ask', hold?.t || '', v => { const a = $('ask'); a.replaceChildren(); if (v) { const k = document.createElement('kbd'); k.textContent = 'E'; a.append(k, ' ' + v); } }); }
+  ft -= dt; put('fo', ft > 0 && fe ? (fe.captain?'♛ Captain · ':'')+fe.K.name+(fe.missed&&fe.st==='rec'?' · COUNTER':'') : '', v => { $('foe').hidden = !v; $('foe').children[0].textContent = v; }); put('boss', !!(ft > 0 && (fe?.kind === 'boss' || fe?.lockkeeper)), v => $('foe').classList.toggle('boss', v)); if (fe) put('fh', clamp(fe.hp / fe.max, 0, 1).toFixed(3), v => foeB.style.transform = `scaleX(${v})`); put('ask', hold?.t || '', v => { const a = $('ask'); a.replaceChildren(); if (v) { const k = document.createElement('kbd'); k.textContent = 'E'; a.append(k, ' ' + v); } }); }
 const mc = document.createElement('canvas'); mc.width = mc.height = N * 8; const mx = mc.getContext('2d'), mm = $('map').getContext('2d');
 // Draw a short path along walkable cells, leaving the rest of the map hidden.
 function bellPath(dot) {
@@ -1042,8 +1088,16 @@ function fireFrostShot(e,o){
   }
   e.volley++;e.frostAim=null;
 }
-function enemies(dt) { const fk = (P.z / C | 0) * N + (P.x / C | 0); if (fk !== W.fk) { W.fk = fk; W.ff = W.flow(P.x / C | 0, P.z / C | 0); }
+function enemies(dt) {
+  for(const s of W.patrols){
+    if(state!=='play'||!s.left||s.failed||s.time==null)continue;
+    s.time=Math.max(0,s.time-dt);
+    if(!s.time){s.failed=true;log(s.name+' · Time expired. Clear the patrol for 10 gold.');}
+  }
+  const fk = (P.z / C | 0) * N + (P.x / C | 0); if (fk !== W.fk) { W.fk = fk; W.ff = W.flow(P.x / C | 0, P.z / C | 0); }
   for (const e of foes) { const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz); if (e.loose) tumble(e, dt); e.mesh.visible = !!W.seen[(e.z / C | 0) * N + (e.x / C | 0)] || d < 5; e.mesh.userData.lod(d); if (!e.alive) { if (e.fell && e.mesh.position.y < -20) { e.mesh.visible = false; continue; } if (e.mesh.visible) debris(e, dt); if (e.dt > 90) e.mesh.visible = false; continue; } if (d > 45) continue; e.slow = Math.max(0, (e.slow || 0) - dt); const K_ = e.K, hot = (e.kind === 'boss' ? [1, 1, 1.12, 1.28][e.ph3 || 1] : 1) * (e.slow > 0 && e.kind !== 'boss' ? .6 : 1); e.t += dt * hot; e.cd -= dt; e.lt = (e.lt || 0) - dt; if (e.lt < 0) { e.lt = .2 + Math.random() * .1; { const lv = Math.abs(e.y - P.gy) < 1.1; e.los = d < 2.1 && lv || d < 22 && los(W, e.x, e.z, P.x, P.z); e.way = lv && W.F.way(e.x, e.z, P.x, P.z); } if (!e.seen && e.los && d < (e.kind === 'boss' ? 14 : 12) && state === 'play') { e.seen = true; startle(e, 0); snd.play('growl', ...pan(e.x, e.z)); if (e.kind === 'boss') { msg(K_.name, 3500); groundFX(e.x,e.z,3.6,'dust',1.1); combatFX.pulse(new V3(e.x,e.y+1.5,e.z),'boss',.65,.7); foeBar(e); } for (const o of foes) if (!o.seen && Math.hypot(o.x - e.x, o.z - e.z) < 6) { o.seen = true; startle(o, .15 + Math.random() * .35); } } } if (e.kind === 'boss' && e.seen) foeBar(e);
+    if(state==='play'&&e.squad&&e.seen&&e.los&&d<16)engage(e.squad,log);
+    if(e.crest)e.crest.rotation.y=T*.65;
     const red = !!K_.heavy || e.kind === 'boss'; if (e.st === 'wind' && !e.gl && e.t > (e.wT || K_.wind) - .42) { e.gl = true; const b = e.kind === 'spider' ? e.bones.head : K_.cast ? e.bones.gL : K_.bow ? e.bones.shd : e.bones.wpn; if (e.mesh.visible) glints.fire(b, new V3(0, 0, e.kind === 'spider' ? .2 : K_.bow || K_.cast ? 0 : .62), red, red ? 1.4 : 1); if (red) snd.play('warn', ...pan(e.x, e.z)); } if (e.st !== 'wind') e.gl = false;
     let vx = 0, vz = 0, face = Math.atan2(dx, dz); if (e.st === 'idle') { face = e.yaw; if (e.seen) { if (state === 'play') e.st = 'chase'; else if (!e.clip) clip(e, e.K.human ? 'cheer' : 'look'); } else if (d < 34) { mind(e, dt, ENV, IDLE); vx = IDLE.vx; vz = IDLE.vz; face = IDLE.face ?? e.yaw; } }
     else if (e.st === 'alert') { if (e.t < 0) face = e.yaw; if (e.t >= 0 && !e.al) { e.al = 1; rest(e); if (e.kind === 'spider') e.trick = { n: 'rear', t: 0, d: .6 }; else if (e.sp) e.sv.cx -= 3; } if (e.al === 1 && e.t >= e.up) { e.al = 2; taunt(e); } if (e.t > e.ad) { e.st = 'chase'; e.cd = Math.max(e.cd, .1); } }
@@ -1051,13 +1105,26 @@ function enemies(dt) { const fk = (P.z / C | 0) * N + (P.x / C | 0); if (fk !== 
     else if (e.st === 'rise') { if (e.t > 1.3) { e.st = 'chase'; e.cd = .5; } }
     else if (e.st === 'chase') { let tx = dx / d, tz = dz / d; const inR = (K_.ranged || Math.abs(e.y - P.gy) < 1.2) && d < K_.reach + (K_.ranged ? 0 : e.sk > .3 ? .35 : -.15); if ((!e.los || !K_.ranged && !e.way) && W.ff) { const cx = e.x / C | 0, cz = e.z / C | 0; let b = W.ff[cz * N + cx], g = null; if (b < 0) b = 999; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = W.open(cx + i, cz + j) && W.F.pass(cx, cz, cx + i, cz + j, true) ? W.ff[(cz + j) * N + cx + i] : -1; if (q >= 0 && q < b) { b = q; g = [cx + i, cz + j]; } } if (g) { const ax = (g[0] + .5) * C - e.x, az = (g[1] + .5) * C - e.z, al = Math.hypot(ax, az) || 1; tx = ax / al; tz = az / al; } face = Math.atan2(tx, tz); }
       const retreat=burning.size&&!K_.heavy&&e.kind!=='boss'&&evadeFire(e);
-      if(retreat){
+      const step=!retreat&&tactics(e,foes,d,dx,dz,ENV.way,dt);
+      if(step){
+        vx=step[0]*K_.sp*hot*.85;vz=step[1]*K_.sp*hot*.85;
+      }else if(retreat){
         vx=retreat[0]*K_.sp*hot*1.16;
         vz=retreat[1]*K_.sp*hot*1.16;
-      }else if (K_.ranged && e.los && d < 4.5) { vx = -tx * K_.sp * .8; vz = -tz * K_.sp * .8; } else if (!(inR && e.los)) { vx = tx * K_.sp * hot; vz = tz * K_.sp * hot; e.sk = e.move < K_.sp * .3 ? Math.min(1.6, (e.sk || 0) + dt) : Math.max(0, (e.sk || 0) - dt * .7); if (e.sk > .35) { if (!e.sd || (e.sT -= dt) < 0) { e.sd = e.sd ? -e.sd : e.ph % 2 > 1 ? 1 : -1; e.sT = .9 + Math.random() * .8; } vx = (tx * .35 - tz * e.sd) * K_.sp * hot; vz = (tz * .35 + tx * e.sd) * K_.sp * hot; } } else if (!K_.ranged && e.kind !== 'boss') { const o = Math.sin(e.home[0] * 3 + T * .45 + e.home[1]) > 0 ? .75 : -.75; vx = -tz * o; vz = tx * o; if (e.cd > .35 && !e.clip && Math.random() < dt * .5) taunt(e); } else if (K_.ranged) { const s = Math.sin(e.ph * .6 + e.home[0]) > 0 ? 1 : -1; vx = -tz * s * .8; vz = tx * s * .8; } const busy = foes.filter(o => o !== e && o.alive && (o.st === 'wind' || o.st === 'strike') && !o.K.ranged).length; if (!retreat && !(e.rimTime>.52) && e.kind !== 'boss' && inR && e.los && e.cd < 0 && (K_.ranged ? foes.filter(o => o !== e && o.alive && o.K.ranged && o.st === 'wind').length < 2 : busy < 2)) { e.st = 'wind'; if(e.frostwatch)markFrostShot(e); e.t = 0; e.atk = Math.random() < .5 ? 1 : 0; e.done = false; if (e.kind === 'boss') { e.atk = 1; snd.play('growl', ...pan(e.x, e.z)); } } }
-    else if (e.st === 'wind') { if(e.frostwatch)drawFrostShot(e); if (K_.cast && e.mesh.visible) { e.bones.gL.getWorldPosition(pv); for (let i = 0; i < 3; i++) { const a = Math.random() * 6.3, q = .5 * (1 - e.t / K_.wind) + .05; sparks.add(pv.x + Math.cos(a) * q, pv.y + (Math.random() - .5) * q, pv.z + Math.sin(a) * q, -Math.cos(a) * q * 3, .3, -Math.sin(a) * q * 3, .8, 3, 6, .02 + .03 * e.t, .28, -.5); } } if (!K_.ranged && d > 1.2) { vx = dx / d * K_.sp * .35; vz = dz / d * K_.sp * .35; } if (e.t > K_.wind) { e.st = 'strike'; e.t = 0; e.fy = face; snd.play(K_.ranged && !K_.bow ? 'fire' : e.kind === 'boss' ? 'heavy' : 'swing', ...pan(e.x, e.z)); if (K_.ranged) { const o = new V3(e.x + dx / d * .5, e.y + 1.5, e.z + dz / d * .5); if(e.frostwatch)fireFrostShot(e,o);else shoot(o.x, o.y, o.z, new V3(P.x + P.vx * d * .05 - o.x, P.y - .25 - o.y, P.z + P.vz * d * .05 - o.z).normalize(), K_.bow ? 19 : 9.5, e.dmg, false, K_.bow, e); } } }
-    else if (e.st === 'strike') { face = e.fy; if (!K_.ranged) { if (e.t < .16) { const lg = K_.lunge ? 8.5 : 2.6; vx = Math.sin(e.fy) * lg; vz = Math.cos(e.fy) * lg; } if (!e.done && e.t > .11) { e.done = true; if (e.kind === 'boss') { const hx = e.x + Math.sin(e.fy) * 2.3, hz = e.z + Math.cos(e.fy) * 2.3; snd.play('boom', ...pan(hx, hz)); shake = Math.max(shake, .75); sparks.burst(new V3(hx, .1, hz), 50, 4.5, [.22, .18, .15], -.08, .9, 10); sparks.burst(new V3(hx, .1, hz), 40, 5, [11, 4, .7], .016, .7, 7); if (Math.hypot(P.x - hx, P.z - hz) < 2.6) hitPlayer(e.dmg, e.x, e.z, e); } else { const f = (dx * Math.sin(e.fy) + dz * Math.cos(e.fy)) / d; if (d < K_.reach + .45 && f > .55 && Math.abs(e.y - P.gy) < 1.4) hitPlayer(e.dmg, e.x, e.z, e, red); if (K_.heavy) { const hx = e.x + Math.sin(e.fy) * 1.7, hz = e.z + Math.cos(e.fy) * 1.7; if (W.open(hx / C | 0, hz / C | 0)) { groundFX(hx,hz,1.65,'dust',.48); combatFX.impact(new V3(hx,e.y+.1,hz),{y:1},'stone',1.1); decals.floor(MARK.crack, hx, hz, 1.6); jolt(hx, hz, 1.5, 3.6); chips.burst('stone', hx, e.y + .1, hz, 10, 2.4, .035); sparks.burst(new V3(hx, e.y + .1, hz), 6, .8, [.12, .11, .10], -.5, .9, -.1); shake = Math.max(shake, .4); snd.play('boom', pan(hx, hz)[0], .5); } } } } } if (e.t > .26) { e.st = 'rec'; e.t = 0; } }
-    else if (e.st === 'rec') { face = e.yaw; if (e.t > K_.rec) { e.st = 'chase'; e.cd = .25 + Math.random() * .8; } } else if (e.st === 'stagger') { face = e.yaw; if (e.t > (e.sg || .4)) { e.st = 'chase'; e.cd = Math.max(e.cd, .25); } }
+      }else if (K_.ranged && e.los && d < 4.5) { vx = -tx * K_.sp * .8; vz = -tz * K_.sp * .8; } else if (!(inR && e.los)) { vx = tx * K_.sp * hot; vz = tz * K_.sp * hot; e.sk = e.move < K_.sp * .3 ? Math.min(1.6, (e.sk || 0) + dt) : Math.max(0, (e.sk || 0) - dt * .7); if (e.sk > .35) { if (!e.sd || (e.sT -= dt) < 0) { e.sd = e.sd ? -e.sd : e.ph % 2 > 1 ? 1 : -1; e.sT = .9 + Math.random() * .8; } vx = (tx * .35 - tz * e.sd) * K_.sp * hot; vz = (tz * .35 + tx * e.sd) * K_.sp * hot; } } else if (!K_.ranged && e.kind !== 'boss') { const o = Math.sin(e.home[0] * 3 + T * .45 + e.home[1]) > 0 ? .75 : -.75; vx = -tz * o; vz = tx * o; if (e.cd > .35 && !e.clip && Math.random() < dt * .5) taunt(e); } else if (K_.ranged) { const s = Math.sin(e.ph * .6 + e.home[0]) > 0 ? 1 : -1; vx = -tz * s * .8; vz = tx * s * .8; } const busy = foes.filter(o => o !== e && o.alive && (o.st === 'wind' || o.st === 'strike') && !o.K.ranged).length; if (!retreat && !step && !(e.rimTime>.52) && e.kind !== 'boss' && inR && e.los && e.cd < 0 && (K_.ranged ? foes.filter(o => o !== e && o.alive && o.K.ranged && o.st === 'wind').length < 2 : busy < 2)) { e.st = 'wind'; e.commitYaw=null;e.missed=false;e.waitShot=0; if(e.frostwatch)markFrostShot(e); e.t = 0; e.atk = Math.random() < .5 ? 1 : 0; e.done = false; if (e.kind === 'boss') { e.atk = 1; snd.play('growl', ...pan(e.x, e.z)); } } }
+    else if (e.st === 'wind') { if(e.frostwatch)drawFrostShot(e);
+      // Commit to the telegraphed direction, so a late sidestep can evade the blow.
+      if(!K_.ranged&&e.kind!=='boss'&&e.t>=K_.wind-(K_.heavy ? .34:.19)){
+        e.commitYaw??=face;face=e.commitYaw;
+      }
+       if (K_.cast && e.mesh.visible) { e.bones.gL.getWorldPosition(pv); for (let i = 0; i < 3; i++) { const a = Math.random() * 6.3, q = .5 * (1 - e.t / K_.wind) + .05; sparks.add(pv.x + Math.cos(a) * q, pv.y + (Math.random() - .5) * q, pv.z + Math.sin(a) * q, -Math.cos(a) * q * 3, .3, -Math.sin(a) * q * 3, .8, 3, 6, .02 + .03 * e.t, .28, -.5); } } if (!K_.ranged && d > 1.2) { vx = Math.sin(face) * K_.sp * .35; vz = Math.cos(face) * K_.sp * .35; } if (e.t > K_.wind) { e.st = 'strike'; e.t = 0; e.fy = face; snd.play(K_.ranged && !K_.bow ? 'fire' : e.kind === 'boss' ? 'heavy' : 'swing', ...pan(e.x, e.z)); if (K_.ranged) { const o = new V3(e.x + dx / d * .5, e.y + 1.5, e.z + dz / d * .5); if(e.frostwatch)fireFrostShot(e,o);else shoot(o.x, o.y, o.z, new V3(P.x + P.vx * d * .05 - o.x, P.y - .25 - o.y, P.z + P.vz * d * .05 - o.z).normalize(), K_.bow ? 19 : 9.5, e.dmg, false, K_.bow, e); } } }
+    else if (e.st === 'strike') { face = e.fy; if (!K_.ranged) { if (e.t < .16) { const lg = K_.lunge ? 8.5 : 2.6; vx = Math.sin(e.fy) * lg; vz = Math.cos(e.fy) * lg; } if (!e.done && e.t > .11) { e.done = true; if (e.kind === 'boss') { const hx = e.x + Math.sin(e.fy) * 2.3, hz = e.z + Math.cos(e.fy) * 2.3; snd.play('boom', ...pan(hx, hz)); shake = Math.max(shake, .75); sparks.burst(new V3(hx, .1, hz), 50, 4.5, [.22, .18, .15], -.08, .9, 10); sparks.burst(new V3(hx, .1, hz), 40, 5, [11, 4, .7], .016, .7, 7); if (Math.hypot(P.x - hx, P.z - hz) < 2.6) hitPlayer(e.dmg, e.x, e.z, e); } else { const f = (dx * Math.sin(e.fy) + dz * Math.cos(e.fy)) / d; if(d<K_.reach+.45&&f>.55&&Math.abs(e.y-P.gy)<1.4&&los(W,e.x,e.z,P.x,P.z)&&!(anim().inv>0)){
+          hitPlayer(e.dmg,e.x,e.z,e,red);
+        }else{
+          e.missed=true;
+          if(d<4.5){foeBar(e);snd.noise(1400,180,.18,.04);}
+        } if (K_.heavy) { const hx = e.x + Math.sin(e.fy) * 1.7, hz = e.z + Math.cos(e.fy) * 1.7; if (W.open(hx / C | 0, hz / C | 0)) { groundFX(hx,hz,1.65,'dust',.48); combatFX.impact(new V3(hx,e.y+.1,hz),{y:1},'stone',1.1); decals.floor(MARK.crack, hx, hz, 1.6); jolt(hx, hz, 1.5, 3.6); chips.burst('stone', hx, e.y + .1, hz, 10, 2.4, .035); sparks.burst(new V3(hx, e.y + .1, hz), 6, .8, [.12, .11, .10], -.5, .9, -.1); shake = Math.max(shake, .4); snd.play('boom', pan(hx, hz)[0], .5); } } } } } if (e.t > .26) { e.st = 'rec'; e.t = 0; } }
+    else if (e.st === 'rec') { face = e.yaw; if (e.t > K_.rec+(e.missed ? .32:0)) { e.missed=false;e.st = 'chase'; e.cd = .25 + Math.random() * .8; } } else if (e.st === 'stagger') { face = e.yaw; if (e.t > (e.sg || .4)) { e.st = 'chase'; e.cd = Math.max(e.cd, .25); } }
     for (const o of foes) if (o !== e && o.alive) { const ax = e.x - o.x, az = e.z - o.z, q = Math.hypot(ax, az), m = e.K.r + o.K.r + .15; if (q < m && q > .001) { vx += ax / q * (m - q) * 6; vz += az / q * (m - q) * 6; } } const g = 1 - Math.exp(-dt * 8); e.v.x += (vx - e.v.x) * g; e.v.z += (vz - e.v.z) * g; const ox = e.x, oz = e.z; e.x += (e.v.x + e.kb.x) * dt; e.z += (e.v.z + e.kb.z) * dt; e.kb.multiplyScalar(Math.exp(-dt * 7)); collide(W, e, e.K.r, e.y, Math.hypot(e.kb.x, e.kb.z) < 1.5 && W.fy(e.x, e.z) > -1.5); footing(e, dt); e.move = Math.hypot(e.x - ox, e.z - oz) / Math.max(dt, .001); let dy = face - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += dy * (1 - Math.exp(-dt * (e.st === 'wind' ? 4 : 7))); if (e.alive) e.mesh.position.set(e.x, e.st === 'rise' ? -1.8 * (1 - Math.min(1, e.t / 1.2)) ** 2 : e.y, e.z); e.mesh.rotation.y = e.yaw; if(K_.human)stance(e,dx,dz,d,dt);
     if (e.mesh.visible) {
       const phase=e.gp;
@@ -1118,7 +1185,7 @@ function shots(dt) { let li = 0; bolts = bolts.filter(b => { b.t += dt; const p 
       } } else if (Math.hypot(P.x - p.x, P.z - p.z) < .45 && Math.abs(p.y - P.gy - 1.2) < .9) { if(turnShot(b))continue;
         // A point-blank fan can only hurt the player once.
         if(!b.frostGroup?.hit){
-          hitPlayer(b.dmg,p.x-b.v.x,p.z-b.v.z);
+          hitPlayer(b.dmg,p.x-b.v.x,p.z-b.v.z,null,false,b.source);
           if(b.frostGroup)b.frostGroup.hit=true;
         }
         dead=true; } }

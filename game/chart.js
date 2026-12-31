@@ -92,7 +92,7 @@ export function createChart(n,size){
       if(!best.has(o)||best.get(o).score>score)best.set(o,{i,score});
     }
     picker.replaceChildren(new Option(best.size?'Choose a destination…':'No routes yet',''));
-    for(const [o,{i}] of best)picker.add(new Option(o.landmark,String(i)));
+    for(const [o,{i}] of best)picker.add(new Option(o.landmark+(o.patrol?.active?(o.patrol.left?' · ⚔ '+o.patrol.left:' · Cleared'):''),String(i)));
     picker.disabled=!best.size;
   }
   picker.onchange=()=>{
