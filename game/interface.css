@@ -83,10 +83,3 @@
 #cards{gap:10px}#cards button{width:min(210px,100%);min-height:175px;padding:20px 15px;gap:10px}#cards button strong{font-size:27px}#cards button span{font-size:15px}}
 @media(max-height:650px){#menu h1{margin-bottom:12px;font-size:clamp(52px,9vh,86px)}.menu-shell{padding-block:12px}.menu-actions{margin:15px 0}.menu-actions button{min-height:39px;padding-block:8px}#menu dl{padding-top:10px;gap:3px 14px}#menu p{font-size:16px}.scr h2{margin-bottom:14px}.surface{padding:20px}.equipment-panel dt,.equipment-panel dd{padding:3px 0}#studio{bottom:12px;right:14px}}
 @media(prefers-reduced-motion:reduce){.scr button,.xp-line i{transition:none}}
-/* story lines and pickups stay clear of the panels */
-body:has(.scr:not([hidden])) #tale,body:has(.scr:not([hidden])) #msg{opacity:0!important;transition:none}
-#log{bottom:calc(var(--hud-gap) + 176px)}
-@media(max-width:760px){#log{bottom:calc(var(--hud-gap) + 168px)}}
-/* in play the story line sits between the two bottom panels, not across them */
-#hud:not([hidden])~#tale{left:calc(var(--hud-gap) + 330px);right:calc(var(--hud-gap) + 330px);padding:0;bottom:7vh;font-size:clamp(22px,2.2vw,42px)}
-@media(max-width:1000px){#hud:not([hidden])~#tale{left:6vw;right:6vw;bottom:calc(var(--hud-gap) + 210px)}}
