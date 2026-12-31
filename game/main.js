@@ -1,3 +1,4 @@
+import {createChart} from './chart.js?v=map-1';
 import {aimedAt,parry,tickDuel,commitAttack,feedback,swordMotion,duelHUD} from './duel.js';
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
@@ -105,7 +106,7 @@ function snapshotRun(){
   return {
     version:1,when:Date.now(),player,location:w?.inside?'Tideworks':W.th.name,
     motion:fields(motion||{},'cd cinder regen'),lash,
-    map:Array.from(seenCells),tolled:!!W.tolled,
+    map:Array.from(seenCells),pin:W.pin,tolled:!!W.tolled,
     chests:chests.map(c=>fields(c,'open out t')),
     walls:W.secrets.map(s=>fields(s,'c hp gone read')),
     altars:W.rooms.map(o=>!!o.altar?.used),
@@ -174,7 +175,7 @@ function restoreManual(data){
   if(lash>0){arms.L.stage=2;arms.L.show();lash=0;}
   W.tolled=data.tolled;
   W.rooms.forEach((o,i)=>{if(o.altar)o.altar.used=data.altars[i]});
-  seenCells.set(data.map);mapDirty=true;
+  seenCells.set(data.map);mapDirty=true;if(Number.isInteger(data.pin)&&seenCells[data.pin])W.pin=data.pin;
   W.secrets.forEach((wall,i)=>{
     wall.hp=data.walls[i].hp;wall.read=data.walls[i].read;
     if(data.walls[i].gone)openSecret(wall);
@@ -250,7 +251,7 @@ async function play3(kind) { state = 'travel'; K.clear(); mouse = [0, 0]; for (c
   catch (e) { console.error('The scene could not play', e); }
   if (tale) { removeEventListener('keydown', tale.go); removeEventListener('pointerdown', tale.go); } tale = null; hush(); $('skip').hidden = true; dust.mesh.visible = true; F.uFade.value = 0; state = 'told'; }
 const newRun = async () => { lock(); await play3('open'); state = 'told'; await travel(1, () => setup(true)); };
-async function victory() { if (P.depth === 3 && !P.home) { P.home = true; await play3('end'); } finish(true); post.fin.uniforms.uFade.value = 1; }
+async function victory() { if(state==='chart'){state='told';chart.close();} if (P.depth === 3 && !P.home) { P.home = true; await play3('end'); } finish(true); post.fin.uniforms.uFade.value = 1; }
 function begin(fresh) { snd.start(); snd.set(S.vol); setup(fresh); sweepOld(); arrive(3200); }
 // everything that goes behind the loading screen: prep builds the floor, then warm() readies whatever is on it
 let stale = false; async function travel(depth, prep, min = 2600, manual=false) { if (state === 'travel') return; state = 'travel'; snd.start(); snd.set(S.vol); K.clear(); mouse = [0, 0]; $('hud').hidden = true; for (const s of ['menu', 'pause', 'sets', 'end', 'perk']) $(s).hidden = true; lock(); await trip.open(depth); trip.bar(.03, 'Digging the halls');
@@ -334,7 +335,25 @@ document.addEventListener('pointerlockerror', () => { free = true; });
 function pause() { if (state !== 'play') return; displayForge(false); $('saveNotice').textContent='Saving replaces the previous manual save on this browser.'; state = 'pause'; show('pause'); K.clear(); mouse = [0, 0]; if (document.pointerLockElement) document.exitPointerLock(); }
 // ---------------------------------------------------------------- input
 const K = new Set(); let mouse = [0, 0], sx = 0, sy = 0;
-addEventListener('keydown', e => { if (state === 'play') { if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'KeyF'].includes(e.code)) e.preventDefault(); if (e.repeat) return; K.add(e.code); act(e.code); } else if (e.code === 'Escape' && state === 'pause' && !$('pause').hidden) resume(); });
+const chart=createChart(N,C);
+function openChart(){
+  if(state!=='play')return;
+  state='chart';K.clear();mouse=[0,0];$('hud').hidden=true;
+  if(document.pointerLockElement)document.exitPointerLock();
+  chart.open(W,P,seenCells,chests,()=>{
+    if(state!=='chart')return;
+    lt=performance.now();play();
+    if(!document.hasFocus())pause();
+  });
+}
+addEventListener('keydown', e => {
+  if((state==='play'||state==='chart')&&e.code==='KeyM'){
+    e.preventDefault();
+    if(!e.repeat)state==='chart'?chart.close():openChart();
+    return;
+  }
+  if(state==='chart')return;
+  if (state === 'play') { if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'KeyF'].includes(e.code)) e.preventDefault(); if (e.repeat) return; K.add(e.code); act(e.code); } else if (e.code === 'Escape' && state === 'pause' && !$('pause').hidden) resume(); });
 addEventListener('keyup', e => K.delete(e.code)); addEventListener('blur', () => { K.clear(); if (state === 'play') pause(); });
 addEventListener('mousemove', e => { if (state !== 'play') return; if (document.pointerLockElement || free) { const k = .0021 * S.sens; const mx = clamp(e.movementX, -250, 250), my = clamp(e.movementY, -250, 250); P.yaw -= mx * k; P.pitch = clamp(P.pitch - my * k, -1.45, 1.45); sx += mx; sy += my; } });
 addEventListener('mousedown', e => { if (state !== 'play') return; if (!document.pointerLockElement && !free) lock(); mouse[e.button === 2 ? 1 : 0] = 1; if (e.button === 0) P.anim && (anim().hv = 0); if (e.button === 2) { anim().bt = 0; } });
@@ -816,7 +835,7 @@ function bellPath(dot) {
 }
 function map() { for (let i = 0; i < N * N; i++) if (W.seen[i] && !seenCells[i]) { const x = (i % N + .5) * C, z = ((i / N | 0) + .5) * C; if (Math.hypot(x - P.x, z - P.z) < 17) { seenCells[i] = 1; mapDirty = true; } }
   if (mapDirty) { mapDirty = false; mx.clearRect(0, 0, N * 8, N * 8); for (let i = 0; i < N * N; i++) if (seenCells[i]) { const k = W.F.k[i]; mx.fillStyle = 'xX=H'.includes(k) ? '#241c17' : k === '~' ? '#4c6a70' : '12'.includes(k) ? '#cbb48d' : W.room[i] < 0 ? '#7a6852' : '#a08b6c'; mx.fillRect(i % N * 8, (i / N | 0) * 8, 8, 8); } }
-  mm.setTransform(1, 0, 0, 1, 0, 0); mm.clearRect(0, 0, 380, 380); mm.save(); mm.beginPath(); mm.arc(190, 190, 186, 0, 7); mm.clip(); mm.translate(190, 190); mm.rotate(P.yaw); const k = 2.35, u = 8 / C * k; mm.save(); mm.scale(k, k); mm.imageSmoothingEnabled = false; mm.globalAlpha = .8; mm.drawImage(mc, -P.x * 8 / C, -P.z * 8 / C); mm.restore(); const dot = (x, z, c, r) => { mm.fillStyle = c; mm.beginPath(); mm.arc((x - P.x) * u, (z - P.z) * u, r, 0, 7); mm.fill(); }, sn = (x, z) => seenCells[(z / C | 0) * N + (x / C | 0)]; for (const e of foes) if (e.alive && e.seen && Math.hypot(e.x - P.x, e.z - P.z) < 16) dot(e.x, e.z, e.kind !== 'keeper' && e.kind !== 'boss' ? '#d8402f' : '#ffb63c', e.kind === 'skeleton' ? 6 : 8); for (const c of chests) if (!c.open && sn(c.x, c.z)) dot(c.x, c.z, '#ffd36b', 7); if (W.depth === 1) bellPath(dot); if (W.exitPos && sn(W.exitPos.x, W.exitPos.z)) dot(W.exitPos.x, W.exitPos.z, '#7fc4ff', 9); mm.restore(); mm.fillStyle = '#fff3dd'; mm.beginPath(); mm.moveTo(190, 177); mm.lineTo(199, 200); mm.lineTo(190, 195); mm.lineTo(181, 200); mm.fill(); }
+  mm.setTransform(1, 0, 0, 1, 0, 0); mm.clearRect(0, 0, 380, 380); mm.save(); mm.beginPath(); mm.arc(190, 190, 186, 0, 7); mm.clip(); mm.translate(190, 190); mm.rotate(P.yaw); const k = 2.35, u = 8 / C * k; mm.save(); mm.scale(k, k); mm.imageSmoothingEnabled = false; mm.globalAlpha = .8; mm.drawImage(mc, -P.x * 8 / C, -P.z * 8 / C); mm.restore(); const dot = (x, z, c, r) => { mm.fillStyle = c; mm.beginPath(); mm.arc((x - P.x) * u, (z - P.z) * u, r, 0, 7); mm.fill(); }, sn = (x, z) => seenCells[(z / C | 0) * N + (x / C | 0)]; for (const e of foes) if (e.alive && e.seen && Math.hypot(e.x - P.x, e.z - P.z) < 16) dot(e.x, e.z, e.kind !== 'keeper' && e.kind !== 'boss' ? '#d8402f' : '#ffb63c', e.kind === 'skeleton' ? 6 : 8); for (const c of chests) if (!c.open && sn(c.x, c.z)) dot(c.x, c.z, '#ffd36b', 7); if (!chart.trail(W,P,seenCells,dot,T) && W.depth === 1) bellPath(dot); if (W.exitPos && sn(W.exitPos.x, W.exitPos.z)) dot(W.exitPos.x, W.exitPos.z, '#7fc4ff', 9); mm.restore(); mm.fillStyle = '#fff3dd'; mm.beginPath(); mm.moveTo(190, 177); mm.lineTo(199, 200); mm.lineTo(190, 195); mm.lineTo(181, 200); mm.fill(); }
 // ---------------------------------------------------------------- simulation
 let gx = 0, gy = 0; function wish() { const k = c => K.has(c) ? 1 : 0; return [clamp(k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') - gy, -1, 1), clamp(k('KeyD') - k('KeyA') + gx, -1, 1)]; }
 function player(dt) { const a = anim(); tickDuel(a,dt); if (K.has('ArrowLeft')) P.yaw += dt * 2.2; if (K.has('ArrowRight')) P.yaw -= dt * 2.2; let [f, s] = wish(); const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; } const run = (K.has('ShiftLeft') || K.has('ShiftRight') || gp[10]) && f > .3 && P.st > 1 && a.block < .3 && !a.tired, sp = (run ? 5.7 : 3.6) * P.speed * (a.block > .3 ? .5 : 1) * (a.st === 'swing' ? .72 : 1) * (a.wet ? .62 : 1); if (run) { P.st -= dt * 13; a.regen = .4; if (P.st <= 1) a.tired = 1; } if (P.st > 25) a.tired = 0;
@@ -1077,7 +1096,7 @@ function menu() { updateSlot(); clearCombatFX(); state = 'menu'; if (!P || P.hp 
   // kind, look, angle around the fire (0 is the far side, seen from the camera), distance, what they do there
   for (const [k, v, an, r, h] of [['skeleton', 1, .55, 1.25, [['warm', 3], ['sit', 1]]], ['skeleton', 5, -.75, 1.35, [['hone', 3], ['sit', 1]]], ['skeleton', 2, 1.5, 1.7, [['lean', 2], ['blade', 1.6], ['look', 1], ['scratch', 1], ['jaw', .8], ['laugh', .7]]], ['cultist', 0, -1.25, 2.0, [['ember', 2], ['chant', 1.6], ['look', .6]]], ['archer', 0, .25, 3.6, null], ['spider', 0, 1.0, 4.4, null]]) { const e = makeEnemy(k, v, 1), t = best.a + Math.PI + an; e.x = f.x + Math.sin(t) * r; e.z = f.z + Math.cos(t) * r; if (h ? !W.open(e.x / C | 0, e.z / C | 0) : !ENV.way(f.x, f.z, e.x, e.z)) { e.mesh.skeleton.dispose(); continue; } if (!h || r > 2) collide(W, e, .45); e.home = [e.x, e.z]; e.yaw = Math.atan2(f.x - e.x, f.z - e.z); e.im = { t: 0, k: 'stand', hold: h, face: h ? e.yaw : undefined }; if (h) clip(e, h[0][0], 20 + Math.random() * 10); scene.add(e.mesh); foes.push(e); M.cast.push(e); for (let i = 0; i < 40; i++) pose(e, .05); } }
 // ---------------------------------------------------------------- frame loop, with resolution that follows the frame rate
-let lt = 0, acc = 0, fc = 0, good = 0, cap = 1, ftm = 0; function frame(t) { requestAnimationFrame(frame); if (state === 'load' || state === 'travel') { lt = t; acc = fc = 0; return; } const real = Math.min(.25, (t - lt) / 1000 || .016); lt = t; draw(Math.min(.05, real)); acc += real; fc++; if (acc > .75) { const ms = acc / fc * 1000; if (state === 'play') { $('fps').textContent = `${Math.round(1000 / ms)} fps, ${post.w}×${post.h}\n${renderer.info.render.calls} draws`; } if (S.auto && document.hasFocus()) { if (ms > 18.6 && scale > .5) { cap = scale; scale = Math.max(.5, scale * (ms > 26 ? .8 : .9)); good = 0; resize(); } else if (ms < 17.4 && scale < 1 && ++good > 8) { good = 0; const n = Math.min(1, scale * 1.08); if (n < cap - .01 || ++ftm > 4) { scale = n; ftm = 0; resize(); } } } acc = fc = 0; } }
+let lt = 0, acc = 0, fc = 0, good = 0, cap = 1, ftm = 0; function frame(t) { requestAnimationFrame(frame); if (state === 'load' || state === 'travel' || state === 'chart') { lt = t; acc = fc = 0; return; } const real = Math.min(.25, (t - lt) / 1000 || .016); lt = t; draw(Math.min(.05, real)); acc += real; fc++; if (acc > .75) { const ms = acc / fc * 1000; if (state === 'play') { $('fps').textContent = `${Math.round(1000 / ms)} fps, ${post.w}×${post.h}\n${renderer.info.render.calls} draws`; } if (S.auto && document.hasFocus()) { if (ms > 18.6 && scale > .5) { cap = scale; scale = Math.max(.5, scale * (ms > 26 ? .8 : .9)); good = 0; resize(); } else if (ms < 17.4 && scale < 1 && ++good > 8) { good = 0; const n = Math.min(1, scale * 1.08); if (n < cap - .01 || ++ftm > 4) { scale = n; ftm = 0; resize(); } } } acc = fc = 0; } }
 // every light that moves is passed to the fog and to the bounce map
 function beams(dt) { const L = post.lights, set = (i, p, r, g, b) => { L[i].p.set(p.x, p.y, p.z, 0); L[i].c.set(r, g, b); }, k = torch.intensity * .085; set(0, torch.position, k, k * .46, k * .17); pool.forEach((l, i) => { const m = l.intensity * .2; set(i + 1, l.position, l.color.r * m, l.color.g * m, l.color.b * m); });
   let n = 3; for (const t of W.traps.l) if (t.k === 'f' && t.on && n < 5) { const f = 3 + Math.random() * 1.2; set(n++, pv.set(t.o[0] + t.d[0], 1, t.o[2] + t.d[1]), f, f * .4, f * .1); } while (n < 5) L[n++].c.set(0, 0, 0); wallT.forEach((s, i) => post.fx.uW.value[i].set(s.l.position.x, s.l.position.y, s.l.position.z, Q[S.q].torches ? (s.power??s.f) : 0));
