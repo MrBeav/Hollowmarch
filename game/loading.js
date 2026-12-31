@@ -1,5 +1,4 @@
-// The screen between menu and dungeon, and between floors. While it is up, everything the floor can show is sent to
-// the graphics card and every shader is built, so nothing has to load in the middle of a fight.
+// Compile the floor and shared equipment without forcing hidden rooms through the renderer.
 import * as THREE from 'three';
 import { EXT } from './materials.js';
 import { ARM } from './assets.js';
@@ -56,16 +55,29 @@ export async function warm({ renderer: R, post, scene, cam, foes, W, arms, extra
     kept = new THREE.Group(); const names = ['Pitted Arming Sword']; for (const m of MAKES) for (const s of SHAPES) names.push(`${m} ${s}`); i = 0; for (const n of names) { kept.add(sword(n), sword(n, true)); step(.35 + .2 * ++i / names.length, 'Sharpening swords'); await breathe(); } kept.add(...extras()); shared = true; }
   // the Warden calls up skeletons that are not on the floor yet
   if (W.boss) for (let i = 0; i < MIN_VARIANTS; i++) { const e = makeEnemy('skeleton', i, 1); extra.push(e); add.add(e.mesh); await breathe(); }
-  step(.6, 'Waking the dead'); await nap(); const all = [...foes, ...extra]; for (const e of all) { const s = e.mesh.skeleton; if (!s.boneTexture) s.computeBoneTexture(); R.initTexture(s.boneTexture); }
-  add.add(kept); add.position.copy(cam.position); scene.add(add); scene.updateMatrixWorld(true); R.setRenderTarget(post.main); await R.compileAsync(scene, cam); R.setRenderTarget(null); step(.78, 'Lighting the torches'); await nap();
-  // draw everything once, seen or not. Lights stay as they are: changing them would change every shader
-  const saved = [], once = new Set(); for (const e of all) e.mesh.userData.lod?.(99);
-  const sweep = (root, on) => { if (root.isLight) return; saved.push([root, root.visible, root.frustumCulled]); let v = true; if (root.isMesh && !root.isInstancedMesh) { const k = root.geometry.uuid + (Array.isArray(root.material) ? root.material[0] : root.material).uuid; v = !once.has(k); once.add(k); } root.visible = v || root.children.length > 0; root.frustumCulled = false; for (const c of root.children) sweep(c); };
-  try { sweep(scene); R.shadowMap.autoUpdate = false; post.render(scene, cam); finish(R); step(.9); await nap();
-    for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; } R.shadowMap.autoUpdate = true;
-    // then the shadows: one of each kind of enemy, and the loot, close to the torch
-    const seen = new Set(), low = []; for (const e of all) { const k = e.kind + e.mesh.children.at(-1).geometry.uuid; e.mesh.userData.lod?.(0); if (seen.has(k)) continue; seen.add(k); e.mesh.traverse(o => { if (o.isMesh) { low.push([e, o, o.frustumCulled, e.mesh.visible]); o.frustumCulled = false; } }); e.mesh.visible = true; } kept.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-    post.render(scene, cam); finish(R); for (const [e, o, f, v] of low) { o.frustumCulled = f; e.mesh.visible = v; } step(.96); await nap(); }
-  finally { R.shadowMap.autoUpdate = true; for (const [o, v, f] of saved) { o.visible = v; o.frustumCulled = f; } scene.remove(add); for (const e of extra) e.mesh.skeleton.dispose(); }
-  arms.R.show(); arms.L.show(); post.render(scene, cam); finish(R); warm.ms = performance.now() - T0; }
-const px = new Uint8Array(4); function finish(R) { const g = R.getContext(); R.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); } // wait for the card to catch up
+  const previous=R.getRenderTarget();
+  try {
+    step(.6,'Waking the dead');await nap();
+    for(const e of [...foes,...extra]){
+      const skeleton=e.mesh.skeleton;
+      if(!skeleton.boneTexture)skeleton.computeBoneTexture();
+      R.initTexture(skeleton.boneTexture);
+      // The actor owns its shadow mesh. Crowns and other attachments can be groups.
+      e.mesh.userData.lod?.(cam.position.distanceTo(e.mesh.position));
+    }
+    add.add(kept);add.position.copy(cam.position);scene.add(add);
+    scene.updateMatrixWorld(true);
+    R.setRenderTarget(post.main);
+    step(.78,'Lighting the torches');await nap();
+    await R.compileAsync(scene,cam);
+  } finally {
+    R.setRenderTarget(previous);
+    scene.remove(add);add.remove(kept);
+    for(const e of extra)e.mesh.skeleton.dispose();
+  }
+  // Warm only the visible frame. Avoid three synchronous GPU readbacks.
+  step(.96,'Opening the gates');await nap();
+  arms.R.show();arms.L.show();
+  post.render(scene,cam);
+  warm.ms=performance.now()-T0;
+}

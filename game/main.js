@@ -1,4 +1,4 @@
-import {vigil,tune,omen,regalia} from './vigil.js?v=vigil-1';
+import {vigil,tune,omen,regalia} from './vigil.js?v=watchfix-1';
 import {assignPatrols,savePatrols,restorePatrols,brief,engage,casualty,tactics} from './patrols.js?v=watch-1';
 import {createChart} from './chart.js?v=vigil-1';
 import {aimedAt,parry,tickDuel,commitAttack,feedback,swordMotion,duelHUD} from './duel.js';
@@ -92,7 +92,7 @@ function markCaptain(e){
   g.position.y=2.22;e.mesh.add(g);
 }
 function build(depth) {
-  clearCombatFX(); resetActorTorches(); arrive.t && clearTimeout(arrive.t); if (W) { W.blade?.removeFromParent(); scene.remove(W.group); sweepOld(); emptyOut(W); oldW = W; } foes.forEach(e => { scene.remove(e.mesh); e.loose?.forEach(d => d.b.removeFromParent()); e.mesh.skeleton.dispose(); }); bolts.forEach(b => objs.remove(b.m)); objs.clear(); if (gone && lash > 0) { lash = 0; arms.L.stage = 2; arms.L.show(); } gone = null; foes = []; bolts = []; items = []; chests = [];
+  clearCombatFX(); resetActorTorches(); arrive.t && clearTimeout(arrive.t); if (W) { W.blade?.removeFromParent(); scene.remove(W.group); sweepOld(); emptyOut(W); oldW = {mats:W.mats}; menuCam.w=null;menuCam.m=null;fe=null;ft=0; } foes.forEach(e => { scene.remove(e.mesh); e.loose?.forEach(d => d.b.removeFromParent()); e.mesh.skeleton.dispose(); }); bolts.forEach(b => objs.remove(b.m)); objs.clear(); if (gone && lash > 0) { lash = 0; arms.L.stage = 2; arms.L.show(); } gone = null; foes = []; bolts = []; items = []; chests = [];
   phys?.free(); phys = null; decals?.clear(); waves?.clear(); W = generate(P.seed, depth); U.uMill.value.set(W.works?.x??-100,W.works?.z??-100,1,1); U.uToll.value.z = -100; for (const v of [...U.uFootWaves.value,...U.uImpacts.value]) v.z = -100; phys = new Props(W, bits ||= new Bits()); scene.add(bits.group); post.floor(W, N * 8); W.mats.beam.visible = !Q[S.q].shaft; W.moons = W.skies.slice(); W.bell = W.chests.find(c => c.bell); W.ledger = W.rooms.find(o => o.ledger)?.ledger; post.fx.uTC.value.set(...W.th.torch); activate(W); scene.add(W.group); flames.set([...W.flames, [0, -9, 0, .3]], W.th.torch); post.fx.uDens.value = W.th.dens; dust.mesh.material.uniforms.uE.value = depth % 3 === 0 ? 1 : 0; dust.mesh.material.uniforms.uMood.value=W.th.look||0;
   W.spawns.forEach((s, i) => { const e = makeEnemy(s.frostwatch?'frostwatch':s.kind,i,depth);
     if(s.frostwatch){e.kind='archer';e.frostwatch=true;e.volley=0;}
@@ -288,7 +288,7 @@ $('manualLoad').onclick=async()=>{
 function setup(fresh) { if (fresh) P = newPlayer(); else { P = { ...newPlayer(), ...save }; } delete P.anim; arms.R.load(P.inj?.R); arms.L.load(P.inj?.L); body.load(P.inj?.B); lash = 0; equip(); build(P.depth); keep(); }
 const arrive = d => { play(); hands.end(); anim().draw = .8; msg(P.atMill && W.works ? "The Tideworks" : W.th.name, d); goal(); clearTimeout(arrive.t); arrive.t = setTimeout(() => state === 'play' && tell(floorLine(P.depth), 5), d + 500); };
 // ---------------------------------------------------------------- the story scenes. They use the game's own renderer and hands
-let tale = null; const raze = () => { clearCombatFX(); resetActorTorches(); W.blade?.removeFromParent(); phys?.free(); phys = null; scene.remove(W.group); sweepOld(); emptyOut(W); oldW = W; foes.forEach(e => { scene.remove(e.mesh); e.loose?.forEach(d => d.b.removeFromParent()); e.mesh.skeleton.dispose(); }); objs.clear(); foes = []; bolts = []; items = []; chests = []; gone = null; pool.forEach(l => l.intensity = 0); };
+let tale = null; const raze = () => { clearCombatFX(); resetActorTorches(); W.blade?.removeFromParent(); phys?.free(); phys = null; scene.remove(W.group); sweepOld(); emptyOut(W); oldW = {mats:W.mats}; menuCam.w=null;menuCam.m=null;fe=null;ft=0; foes.forEach(e => { scene.remove(e.mesh); e.loose?.forEach(d => d.b.removeFromParent()); e.mesh.skeleton.dispose(); }); objs.clear(); foes = []; bolts = []; items = []; chests = []; gone = null; pool.forEach(l => l.intensity = 0); };
 async function play3(kind) { state = 'travel'; K.clear(); mouse = [0, 0]; for (const s of ['menu', 'pause', 'sets', 'end', 'perk', 'hud']) $(s).hidden = true; const F = post.fin.uniforms; F.uFade.value = 0; F.uHurt.value = F.uLow.value = hurt = 0; snd.start(); snd.set(S.vol); post.render(scene, cam); { const e = $('tale'); e.textContent = kind === 'open' ? 'Hollowmarch. The last night of autumn.' : 'Above ground, an hour later.'; e.style.transition = 'none'; e.style.opacity = 1; } await new Promise(r => setTimeout(r, 60));
   try { await loadTown(aniso()); if (kind === 'open') { P = newPlayer(); arms.R.load(); arms.L.load(); lash = 0; equip(); } raze(); decals.clear(); waves.clear(); bits?.clear(); if (bits) bits.link.visible = bits.ring.visible = false; W = town(); W.moons = []; scene.add(W.group); post.floor(W, N * 8); post.fx.uDens.value = W.th.dens; post.fx.uTC.value.set(...W.th.torch); dust.mesh.visible = false; U.uGI.value = 1 / (N * C);
     const armed = v => { armed.on = v; vm.R.visible = arms.R.group.visible = v; }; tale = new Scene3(W, { P, anim, armed, snd: (k, p, g) => snd.play(k, p, g), sparks, fade: v => F.uFade.value = v, shake: v => shake = Math.max(shake, v), cut: () => post.cut = true, mist: v => post.fx.uDens.value = v, flames: l => flames.set([...l, [0, -9, 0, .3]], W.th.torch) }, kind); tale.armed = armed;
@@ -558,6 +558,13 @@ function interact() { if (state !== 'play' || !hold || hands.busy()) return; con
 function strike() { // sword arc: enemies, then breakables, then bare stone
   const a = anim(), reach = a.heavy ? 2.75 : 2.45, d = dir(), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let any = false; const wide = a.thrust ? .90 : a.heavy ? .55 : .62;
   for (const e of foes) { if (!e.alive) continue; const dx = e.x - P.x, dz = e.z - P.z, l = Math.hypot(dx, dz); if (l > reach + e.K.r || (dx * fx + dz * fz) / l < wide || Math.abs(e.y - P.gy) > 1.7 || !aimedAt(a,e) || !los(W,P.x,P.z,e.x,e.z)) continue; any = true; let m = bladePower(P.dmg) * (a.heavy ? 2.1 : a.combo === 2 ? 1.35 : 1) * (.9 + Math.random() * .2), c = Math.random() < P.crit; if(a.thrust) m *= 2.25; else if (e.st === 'stagger') m *= 1.4; if (c) m *= 1.9; const facing=-(dx*Math.sin(e.yaw)+dz*Math.cos(e.yaw))/(l||1);
+    if(e.kind==='boss'&&e.st==='rec'&&e.opening){
+      e.opening=false;
+      m*=1.35;
+      snd.play('chain',...pan(e.x,e.z));
+      feedback(a,'critical');
+      log('Warden exposed · +35% damage');
+    }
     if(e.missed&&e.st==='rec'){
       m*=1.5;e.missed=false;
       P.st=Math.min(P.stm,P.st+10);
@@ -926,6 +933,15 @@ const pv = new V3(); function num(e, m, c) { pv.set(e.x, e.y + (e.kind === 'boss
 let fe, ft = 0; function foeBar(e) { fe = e; ft = 4; }
 const bars = [...document.querySelectorAll('#bars .bar b')], hpT = document.querySelector('#bars .hp span'), foeB = document.querySelector('#foe b'), last = {}; const put = (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } };
 let patrolLabel;
+const wardenMoves={charge:'Charge',slam:'Slam',sweep:'Sweep',triple:'Triple slam',wave:'Fire ring',call:'Summoning'};
+function enemyLabel(e){
+  if(e.kind==='boss'){
+    const cue=e.st==='roar'?'Immune':e.st==='wind'?wardenMoves[e.mvk]:e.st==='rec'&&e.opening?'Exposed +35%':'';
+    return 'Orrun · '+['I','II','III'][(e.ph3||1)-1]+(cue?' · '+cue:'');
+  }
+  const name=e.sentinel?W.vigil?.title||'Guardian':(e.captain?'♛ Captain · ':'')+e.K.name;
+  return name+(e.missed&&e.st==='rec'?' · COUNTER':'');
+}
 function hud(dt) {
   if(!patrolLabel){
     patrolLabel=document.createElement('div');
@@ -938,7 +954,7 @@ function hud(dt) {
   if(patrolLabel.textContent!==note)patrolLabel.textContent=note;
   duelHUD(anim()); [[P.hp, P.max], [P.st, P.stm], [P.mp, P.mpm]].forEach(([a, b], i) => put('b' + i, clamp(a / b, 0, 1).toFixed(3), v => bars[i].style.transform = `scaleX(${v})`)); put('hp', `${Math.ceil(P.hp)} / ${Math.round(P.max)}`, v => hpT.textContent = v); put('staminaValue', `${Math.ceil(P.st)} / ${Math.round(P.stm)}`, v => $('staminaValue').textContent = v); put('manaValue', `${Math.ceil(P.mp)} / ${Math.round(P.mpm)}`, v => $('manaValue').textContent = v);
   put('level', P.lvl, v => $('levelText').textContent = 'Level ' + v); put('gold', P.gold, v => $('goldText').textContent = v + ' gold'); put('xp', clamp(P.xp / need(P.lvl), 0, 1).toFixed(3), v => $('xpFill').style.transform = `scaleX(${v})`); put('weapon', P.wn, v => $('weaponText').textContent = v); put('damage', Math.round(bladePower(P.dmg)), v => $('damageText').textContent = v + ' damage'); put('ky', !!P.key, v => $('haskey').hidden = !v); put('po', P.pots, v => { $('pots').textContent = v + ' left'; $('pots').parentNode.classList.toggle('depleted', v <= 0); }); put('bo', P.anim?.cd > 0 ? 'Cooling' : P.anim?.cinder>0 ? 'Free' : P.mp < 20 ? 'No mana' : 'Ready', v => { $('bolt').textContent = v; $('bolt').parentNode.classList.toggle('depleted', v !== 'Ready' && v !== 'Free'); });
-  ft -= dt; put('fo', ft > 0 && fe ? (fe.sentinel?W.vigil?.title||'Guardian':(fe.captain?'♛ Captain · ':'')+fe.K.name)+(fe.missed&&fe.st==='rec'?' · COUNTER':'') : '', v => { $('foe').hidden = !v; $('foe').children[0].textContent = v; }); put('boss', !!(ft > 0 && (fe?.kind === 'boss' || fe?.lockkeeper)), v => $('foe').classList.toggle('boss', v)); if (fe) put('fh', clamp(fe.hp / fe.max, 0, 1).toFixed(3), v => foeB.style.transform = `scaleX(${v})`); put('ask', hold?.t || '', v => { const a = $('ask'); a.replaceChildren(); if (v) { const k = document.createElement('kbd'); k.textContent = 'E'; a.append(k, ' ' + v); } }); }
+  ft -= dt; put('fo', ft > 0 && fe ? enemyLabel(fe) : '', v => { $('foe').hidden = !v; $('foe').children[0].textContent = v; }); put('boss', !!(ft > 0 && (fe?.kind === 'boss' || fe?.lockkeeper)), v => $('foe').classList.toggle('boss', v)); if (fe) put('fh', clamp(fe.hp / fe.max, 0, 1).toFixed(3), v => foeB.style.transform = `scaleX(${v})`); put('ask', hold?.t || '', v => { const a = $('ask'); a.replaceChildren(); if (v) { const k = document.createElement('kbd'); k.textContent = 'E'; a.append(k, ' ' + v); } }); }
 const mc = document.createElement('canvas'); mc.width = mc.height = N * 8; const mx = mc.getContext('2d'), mm = $('map').getContext('2d');
 // Draw a short path along walkable cells, leaving the rest of the map hidden.
 function bellPath(dot) {
@@ -1050,13 +1066,13 @@ function startle(e, wait) { if (e.st !== 'idle') return; const s = e.clip && CLI
 // something heavy lands: break what is under it, throw what is near
 function jolt(x, z, r, v) { for (const b of W.breakables) if (b.alive && Math.hypot(b.x - x, b.z - z) < r * .55) smash(b, 0, 0, 3); phys.blast(x, .1, z, r * 1.7, v); }
 function warden(e, dt, d, dx, dz, o) { o.vx = o.vz = 0; o.face = null; e.ph3 ||= 1; e.callT = (e.callT ?? 6) - dt; const want = e.hp < e.max / 3 ? 3 : e.hp < e.max * 2 / 3 ? 2 : 1;
-  if (want > e.ph3 && e.st !== 'strike') { e.ph3 = want; e.st = 'roar'; e.t = 0; e.callT = want === 2 ? 0 : 4; snd.play('gate'); snd.play('growl', ...pan(e.x, e.z)); msg(want === 2 ? 'Orrun calls the dead' : 'Orrun burns', 2600); groundFX(e.x,e.z,4.5,want===2?'dust':'boss',1.2); combatFX.pulse(new V3(e.x,e.y+1.8,e.z),want===2?'frost':'fire',1.15,.85); shake = 1; P.vx += dx / d * 9; P.vz += dz / d * 9; sparks.burst(new V3(e.x, 1.6, e.z), 90, 6, [12, 4, .6], .022, 1.2, 1); decals.floor(MARK.scorch, e.x, e.z, 5); }
+  if (want > e.ph3 && e.st !== 'strike') { e.ph3 = want; e.st = 'roar'; e.t = 0; e.callT = want === 2 ? 0 : 4; snd.play('gate'); snd.play('growl', ...pan(e.x, e.z)); msg(want === 2 ? 'Orrun calls the dead' : 'Orrun burns', 2600); groundFX(e.x,e.z,4.5,want===2?'dust':'boss',1.2); combatFX.pulse(new V3(e.x,e.y+1.8,e.z),want===2?'frost':'fire',1.15,.85); shake = 1; P.vx += dx / (d||1) * 9; P.vz += dz / (d||1) * 9; sparks.burst(new V3(e.x, 1.6, e.z), 90, 6, [12, 4, .6], .022, 1.2, 1); decals.floor(MARK.scorch, e.x, e.z, 5); }
   if (e.ph3 === 3 && Math.random() < dt * 26) sparks.add(e.x + (Math.random() - .5) * .9, .6 + Math.random() * 2.6, e.z + (Math.random() - .5) * .9, (Math.random() - .5) * .5, 1.2, (Math.random() - .5) * .5, 10, 3, .4, .016, 1, -1);
   if (e.st === 'roar') { if (e.t > 1.5) { e.st = 'chase'; e.cd = .1; } return true; }
   if (e.st === 'stagger') { if (e.t > (e.sg || .5)) { e.st = 'chase'; e.cd = .3; } o.face = e.yaw; return true; }
   if (e.st === 'chase') { const k = e.cd < 0 && e.los ? choose(e, d) : null; if (k) { begin3(e, k); return true; } if (d > 2.9 || !e.los) return false; return true; }
   if (e.st === 'wind') { if (e.mvk === 'slam' || e.mvk === 'sweep' || e.mvk === 'triple') { if (d > 2) { o.vx = dx / d * 1.6; o.vz = dz / d * 1.6; } } if (e.mvk === 'charge' && Math.random() < dt * 30) sparks.burst(new V3(e.x, .1, e.z), 2, 1, [.14, .12, .10], -.35, .7, 0); if (e.t > e.wT) { e.st = 'strike'; e.t = 0; e.fy = Math.atan2(dx, dz); snd.play('heavy', ...pan(e.x, e.z)); } return true; }
-  if (e.st === 'strike') { o.face = e.fy; const end = () => { e.st = 'rec'; e.t = 0; };
+  if (e.st === 'strike') { o.face = e.fy; const end = () => { e.st = 'rec'; e.t = 0; e.opening=true; };
     if (e.mvk === 'charge') { const k = Math.min(1, e.t * 4) * 11; if (e.t < .5) e.fy += clamp(Math.atan2(Math.sin(Math.atan2(dx, dz) - e.fy), Math.cos(Math.atan2(dx, dz) - e.fy)), -1, 1) * dt * 1.4; e.v.x = o.vx = Math.sin(e.fy) * k; e.v.z = o.vz = Math.cos(e.fy) * k; e.stp = (e.stp || 0) - dt; if (e.stp < 0) { e.stp = .2; snd.play('boom', pan(e.x, e.z)[0], .35); shake = Math.max(shake, .3); decals.floor(MARK.dust, e.x, e.z, 1.4, .6); groundFX(e.x,e.z,.95,'dust',.45); } for (const b of W.breakables) if (b.alive && Math.hypot(b.x - e.x, b.z - e.z) < e.K.r + b.r + .35) smash(b, Math.sin(e.fy), Math.cos(e.fy), 6); if (!e.done && d < 1.7) { e.done = true; hitPlayer(e.dmg * 1.15, e.x, e.z, e, true); P.vx += Math.sin(e.fy) * 12; P.vz += Math.cos(e.fy) * 12; }
       if (e.t > .3 && e.move < 4) { combatFX.impact(new V3(e.x+Math.sin(e.fy)*.8,e.y+1.4,e.z+Math.cos(e.fy)*.8),{x:-Math.sin(e.fy),z:-Math.cos(e.fy)},'stone',1.7); groundFX(e.x,e.z,2.3,'dust'); shake = 1; stop = .08; snd.play('boom', ...pan(e.x, e.z)); snd.play('smash', ...pan(e.x, e.z)); chips.burst('stone', e.x + Math.sin(e.fy), 1.6, e.z + Math.cos(e.fy), 44, 4, .06, { x: -Math.sin(e.fy) * .4, z: -Math.cos(e.fy) * .4 }); e.st = 'stagger'; e.t = 0; e.sg = 2.4; if (e.ph3) log('Orrun is stunned. Strike now'); } else if (e.t > 1.25) end(); return true; }
     if (e.mvk === 'call') { if (!e.done) { e.done = true; e.callT = 22; for (let i = 0; i < e.ph3; i++) raise(e, i); } if (e.t > .5) end(); return true; }
@@ -1281,7 +1297,7 @@ const riteFX={
     combatFX.pulse(p,'fire',r,.5);groundFX(a.x,a.z,r*1.8,'dust',1);
     sparks.burst(p,55,4,[12,4,.5],.022,.64,5);
     snd.play('boom',...pan(a.x,a.z));
-    if(W.depth===2)combatFX.pulse(p,'frost',r,.66);
+    if(W.vigil.depth===2)combatFX.pulse(p,'frost',r,.66);
     if(Math.hypot(P.x-a.x,P.z-a.z)<r&&Math.abs(P.gy-a.y)<1.3&&los(W,a.x,a.z,P.x,P.z))
       hitPlayer(12+P.depth*2,a.x,a.z,null,true);
   }

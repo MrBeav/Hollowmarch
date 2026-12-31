@@ -182,6 +182,18 @@ const SURF = /* glsl */`
    float ash=smoothstep(.35,.77,nt(vWP.xz*.69+vWP.y*.27))*mix(.70,1.,wl);
    alb*=mix(vec3(1.),vec3(.57,.47,.40),ash*.55);gB.b=mix(gB.b,.85,ash*.4);
   }
+  // Abraded ridges and chipped pointing, driven by the stone height map.
+  float hmEdge=4.*jo*(1.-jo);
+  float hmWear=hmEdge*(.35+.65*mac);
+  alb*=1.-.14*jo;
+  alb+=hmWear*vec3(.049,.041,.031)*(1.-baseDamp);
+  gB.b=clamp(gB.b+.11*jo-.084*hmWear,.10,1.);
+  if(uDet>.5){
+    vec2 hmUV=vec2(vWP.x+.71*vWP.z,vWP.y-.63*vWP.z)*34.;
+    float hmChip=(nt(hmUV)-.5)*hmWear*(1.-smoothstep(2.,7.,length(vViewPosition)));
+    gDet+=vec2(hmChip*.23,-hmChip*.17);
+    alb*=1.+hmChip*.45;
+  }
   // Old cart tracks polish the high faces of the causeway. Silt remains in the joints.
   vec2 millXZ=abs(vWP.xz-uMill.xy);
   if(max(millXZ.x,millXZ.y)<13.5){

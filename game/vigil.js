@@ -5,6 +5,7 @@ const clues=[
   ['Night before dawn. The tide comes last.',[2,0,1]],
   ['The tide brings night. Dawn breaks the spell.',[1,2,0]]
 ];
+const cycle=depth=>1+(Math.max(1,depth)-1)%3;
 const titles=['The Tidebound','The Pale Sexton','The Kiln Knight'];
 const names=['Sun','Wave','Moon'];
 const brass=new T.MeshStandardMaterial({color:0xcd9454,metalness:.7,roughness:.37});
@@ -62,10 +63,10 @@ export function vigil(w,root,n,c){
       points.sort((a,b)=>distance(b)-distance(a));seals.push(points.shift());
     }
     seals.forEach((q,i)=>plate(q,i,root));
-    const [clue,order]=clues[(w.depth-1)%3]||clues[0];
+    const [clue,order]=clues[cycle(w.depth)-1];
     const warning=add(root,halo,gold);warning.rotation.x=-Math.PI/2;warning.visible=false;
     const inner=add(root,halo,lit);inner.rotation.x=-Math.PI/2;inner.visible=false;
-    return {seals,spawn,clue,order,warning,inner,depth:w.depth,room:r.i,title:titles[w.depth-1]||titles[0],progress:0,cleared:false};
+    return {seals,spawn,clue,order,warning,inner,depth:cycle(w.depth),room:r.i,title:titles[cycle(w.depth)-1],progress:0,cleared:false};
   }
 }
 export function tune(v,progress){
@@ -105,7 +106,8 @@ const shell=new T.SphereGeometry(.235,18,10,0,Math.PI*2,0,1.74);
 const edge=new T.TorusGeometry(.232,.015,6,24);
 const tooth=new T.ConeGeometry(.045,.175,7);
 const enamel=[0x22616d,0x8f856c,0x75291f].map(color=>new T.MeshStandardMaterial({color,metalness:.54,roughness:.39}));
-export function regalia(e,depth){
+export function regalia(e,floor){
+  const depth=cycle(floor);
   for(const side of ['L','R']){
     const arm=e.bones['u'+side];
     if(!arm)continue;

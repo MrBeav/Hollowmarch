@@ -10,8 +10,8 @@ const roomsByType={
   hall:['The Processional','The Red Gallery'],
   boss:['The Warden’s Court'],exit:['The Descent'],start:['The Forecourt']
 };
-export function landmarks({rooms,room,N,C,open,field,skies,add,at,bev,proto,light,skullGeo,decor}){
-  const count={},pi=Math.PI;
+export function landmarks({depth,rooms,room,N,C,open,field,skies,add,at,bev,proto,light,skullGeo,decor}){
+  const floor=(depth-1)%3,count={},pi=Math.PI;
   const parts=[];
   const put=(m,g,...args)=>parts.push({m,g:at(g,...args),s:.64});
   const flush=(x,y,z,angle=0)=>add(proto(parts.splice(0)),x,y,z,angle);
@@ -70,6 +70,32 @@ export function landmarks({rooms,room,N,C,open,field,skies,add,at,bev,proto,ligh
         for(const side of [-1,1]){
           if(bone)put('bone',skullGeo(.114),0,3.08,.095+side*.19,0,side<0?pi:0);
           else block(rich?'sigil':'iron',.16,.16,.052,0,3.085,.09+side*.177,pi/4);
+        }
+        // Sculpt the room-facing side without narrowing the walkable opening.
+        for(const sign of [-1,1]){
+          const u=sign*1.43;
+          if(floor===0){
+            // Oxidised sluice gauge with a raised float and tick marks.
+            block('bronze',.15,1.19,.05,u,1.19,.268);
+            for(let j=0;j<7;j++)block('seal',j%3 ? .064:.125,.017,.028,u, .7+j*.16,.311);
+            ring('bronze',.117,.025,u,1.94,.3,0);
+            put('fungus',new T.OctahedronGeometry(.072),u,1.94,.31);
+          }else if(floor===1){
+            // Reliquary recess under a fan of ivory ribs.
+            block('sealDark',.34,.84,.095,u,1.54,.29);
+            for(let j=-2;j<=2;j++)block('bone',.036,.40,.041,u+j*.057,1.76,.351,-j*.18);
+            put('bone',skullGeo(.151),u,1.45,.39,0,-sign*.21);
+            block('bronze',.42,.06,.26,u,1.26,.36);
+          }else{
+            // Black iron lancets and ember-coloured enamel.
+            for(let j=-1;j<=1;j++){
+              const h=j===0?1.31:.87;
+              block('iron',.083,h,.09,u+j*.09,1.23,.285);
+              put('seal',new T.ConeGeometry(.064,.25,5),u+j*.09,1.355+h*.5,.285);
+            }
+            block('bronze',.27,.27,.065,u,1.33,.352,pi/4);
+            block('char',.18,.18,.045,u,1.33,.404,pi/4);
+          }
         }
         flush(px,0,pz,Math.atan2(-a,-b));
       }
