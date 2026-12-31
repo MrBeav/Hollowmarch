@@ -223,6 +223,19 @@ const SURF = /* glsl */`
     float pore=smoothstep(.52,.79,triGrain(vWP*17.+vec3(4.,12.,3.),worldN)+cavities*.18);
     float damp=clamp(max(baseDamp*.95,dr*.82)+ms*.20,0.,1.);
     float crust=salt*smoothstep(.34,.67,crustPatch);
+    // Fine fractures follow stone grain. Fade the relief before it becomes subpixel.
+    vec2 fissureUV=vec2(vWP.x+vWP.z*.73,vWP.y+vWP.z*.59)*5.2;
+    float fault=nt(fissureUV+crustPatch*.76)+.09*grains-.51;
+    float vein=(1.-smoothstep(.006,.044,abs(fault)))*grainFade*weatherDetail;
+    vein*=smoothstep(.38,.68,crustPatch)*(1.-jo*.76);
+    alb*=1.-vein*.39;
+    gB.b=mix(gB.b,.87,vein*.52);
+    gDet+=vec2(.13,-.084)*vein*sign(fault);
+    // Beads trace gravity on the wettest streaks. Dry floors retain their roughness.
+    float rivulet=nt(vec2(al*27.,weatherY*2.3+uTime*.64));
+    float beadMask=smoothstep(.73,.95,rivulet)*dr*grainFade*weatherDetail;
+    gB.b=mix(gB.b,.105,beadMask);
+    gDet+=vec2(grains*.12,.065)*beadMask;
     float exposed=(1.-clamp(mo,0.,1.))*weatherDetail;
     alb*=1.+exposed*(grains*.16-pore*.12);
     alb=mix(alb,alb*vec3(1.11,1.08,1.00)+vec3(.012,.011,.009),crust*weatherDetail*.28);
@@ -292,6 +305,10 @@ const SURF = /* glsl */`
     float grain=(nt(fineUV)-.5)*fineFade;
     #ifdef ENEMY_ARMOR
      float oxide=smoothstep(.46,.80,ePatch+cavity*.20);
+     vec2 scuffUV=vec2(ep.x*17.,(ep.y+.34*ep.x)*186.);
+     float scuff=smoothstep(.78,.94,nt(scuffUV))*worn*fineFade*uDet;
+     alb+=vec3(.125,.115,.096)*scuff;
+     gB.b=mix(gB.b,.18,scuff);
      alb*=mix(vec3(1.03,1.03,1.02),vec3(.76,.67,.58),oxide*.66);
      alb*=1.+worn*.11+grain*.10;
      gB.b=clamp(mix(gB.b,.83,oxide*.36)-worn*.10,.10,1.);
@@ -336,7 +353,9 @@ const SURF = /* glsl */`
     vec2 grindUV=vec2(vT.x*23.,vT.y*280.);
     float ga=1.-smoothstep(.35,1.25,fwidth(grindUV.y));
     float grind=(nt(grindUV+13.)-.5)*ga;
-    alb*=clamp(1.+brush*.18+grind*.07,.84,1.16);
+    float nick=smoothstep(.72,.93,nt(vec2(grindUV.x*.65,grindUV.y+vT.x*35.)))*ga;
+    alb*=clamp(1.+brush*.18+grind*.07+nick*.19,.84,1.3);
+    gDet.y+=nick*.085;
     gB.b=clamp(gB.b+brush*.15+grind*.10,.075,1.);
     gDet+=vec2(brush*.035,grind*.018);
   }
@@ -431,6 +450,12 @@ const LIGHT = /* glsl */`
     vec3 bounce=vec3(.09,.39,.51)*facing*lightMask*(.21+flow*(.19+lace*.83));
     gAmb.rgb+=bounce;
    }
+  #endif
+  #ifdef WORLD
+   // Diffuse return from the floor, strongest on nearby vertical faces.
+   float footBounce=(1.-smoothstep(.12,2.9,abs(vWP.y)))*(1.-abs(gN.y));
+   vec3 bounceTint=mix(vec3(1.,.66,.39),vec3(.36,.76,1.),min(uWet,1.));
+   gAmb.rgb+=(dyn*.19+c0.rgb*.064)*footBounce*bounceTint;
   #endif
   gAmb.rgb+=dyn*.9; irradiance+=(gAmb.rgb+col*(1.-w)*.45)*cor*up; }`;
 // three.js works out every lamp for every pixel, even lamps that are off. Skip those

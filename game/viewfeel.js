@@ -18,10 +18,15 @@ export function stepViewFeel(a,P,dt,info,enabled){
   const dx=vx-o.vx,dz=vz-o.vz; const wet=a.wet?1.18:1;
   o.land=Math.max(0,o.land*Math.exp(-d*8),lim(a.land||0,0,1));
   const w=15/Math.sqrt(weight);
-  spring(o,'x',lim((-vx*.004-dx*.008)*weight*wet,-.042,.042),d,w);
+  // Ease out of turns and damp the grip during a block.
+  const yaw=P.yaw||0,delta=yaw-(o.yaw??yaw);
+  o.yaw=yaw;
+  const rate=lim(Math.atan2(Math.sin(delta),Math.cos(delta))/Math.max(.008,d),-5,5);
+  const follow=rate*weight*(1-.78*(a.block||0));
+  spring(o,'x',lim((-vx*.004-dx*.008+follow*.003)*weight*wet,-.042,.042),d,w);
   spring(o,'z',lim((vz*.005+dz*.008)*weight*wet,-.045,.045),d,w);
   spring(o,'y',lim(-(P.vy||0)*.0035,-.027,.027)-o.land*.033,d,w*1.15);
   spring(o,'pitch',lim(dz*.012*weight,-.065,.065)+o.land*.085,d,w);
-  spring(o,'roll',lim((-vx*.008-dx*.009)*weight,-.055,.055),d,w);
+  spring(o,'roll',lim((-vx*.008-dx*.009-follow*.004)*weight,-.055,.055),d,w);
   return {...o,weight};
 }

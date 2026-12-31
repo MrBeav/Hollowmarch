@@ -1,5 +1,6 @@
+import {vigil,tune,omen,regalia} from './vigil.js?v=vigil-1';
 import {assignPatrols,savePatrols,restorePatrols,brief,engage,casualty,tactics} from './patrols.js?v=watch-1';
-import {createChart} from './chart.js?v=watch-1';
+import {createChart} from './chart.js?v=vigil-1';
 import {aimedAt,parry,tickDuel,commitAttack,feedback,swordMotion,duelHUD} from './duel.js';
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
@@ -98,6 +99,7 @@ function build(depth) {
     e.spawnIndex=i; e.x = s.x; e.z = s.z; e.home = [s.x, s.z]; e.y = W.fy(s.x, s.z); e.safe = [s.x, s.z]; e.mesh.position.set(s.x, e.y, s.z); pose(e, 1); scene.add(e.mesh); foes.push(e); });
   assignPatrols(W,foes,e=>Math.floor(e.x/C)+N*Math.floor(e.z/C));
   for(const e of foes)if(e.captain)markCaptain(e);
+  W.vigil=vigil(W,objs,N,C);
   W.chests.forEach(c => { const b = makeChest(); b.g.position.set(c.x, c.y || 0, c.z); b.g.rotation.y = c.ry; objs.add(b.g); chests.push({ ...c, ...b, open: 0, t: 0 }); });
   const s = W.start; P.x = s.cx * C + 1.5; P.z = s.cz * C + 1.5; collide(W, P, .5); let best = -1; for (let i = 0; i < 32; i++) { const a = i / 32 * 6.283; let d = 0; while (d < 25 && los(W, P.x, P.z, P.x - Math.sin(a) * d, P.z - Math.cos(a) * d)) d += .6; if (d > best) { best = d; P.yaw = a; } } P.pitch = 0; P.gy = P.vy = 0; P.safe = [P.x, P.z]; P.vx = P.vz = 0; P.key = false; P.depth = depth;
   if (bellPreview && P.atMill && W.works) {
@@ -118,7 +120,7 @@ function anim() { return P.anim ||= { st: 'idle', t: 0, combo: 0, block: 0, bt: 
 // Store gameplay state only. Rebuild meshes and rigid bodies from the seed.
 const manualKey=slot('hm.manual.v1');
 const fields=(obj,names)=>Object.fromEntries(names.split(' ').filter(k=>obj[k]!==undefined).map(k=>[k,obj[k]]));
-const foeKeys='x y z yaw home safe hp max seen slow cd ph3 pulse warning breach nextFire shield rimTime guardOpen volley frostMet';
+const foeKeys='x y z yaw home safe hp max seen slow cd ph3 pulse warning breach nextFire shield rimTime guardOpen volley frostMet rite echo';
 function snapshotRun(){
   const {anim:motion,...player}=P;
   player.inj={R:arms.R.dump(),L:arms.L.dump(),B:body.dump()};
@@ -126,6 +128,7 @@ function snapshotRun(){
   return {
     version:1,when:Date.now(),player,location:w?.inside?'Tideworks':W.th.name,
     motion:fields(motion||{},'cd cinder regen'),lash,
+    vigil:W.vigil&&{progress:W.vigil.progress,cleared:W.vigil.cleared,circle:W.vigil.circle},
     patrols:savePatrols(W),map:Array.from(seenCells),pin:W.pin,tolled:!!W.tolled,
     chests:chests.map(c=>fields(c,'open out t')),
     walls:W.secrets.map(s=>fields(s,'c hp gone read')),
@@ -136,14 +139,14 @@ function snapshotRun(){
     props:W.breakables.map(b=>b.alive?{...fields(b,'x y z hp'),fuse:burning.get(b),
       rotation:b.body&&fields(b.body.rotation(),'x y z w')}:null),
     enemies:foes.filter(e=>e.alive).map(e=>({
-      index:e.spawnIndex,type:e.lockkeeper?'lockkeeper':e.add?'summon':'native',
+      index:e.spawnIndex,type:e.sentinel?'sentinel':e.lockkeeper?'lockkeeper':e.add?'summon':'native',
       ...fields(e,foeKeys),lost:[...(e.lost||[])],
       stagger:e.st==='stagger'?Math.max(0,(e.sg||.5)-e.t):0
     }))
   };
 }
-function readManual(){
-  const data=JSON.parse(localStorage.getItem(manualKey));
+function readSlot(key){
+  const data=JSON.parse(localStorage.getItem(key));
   if(!data)return null;
   const p=data.player;
   if(data.version!==1||!Number.isInteger(p?.depth)||p.depth<1||!Number.isFinite(p.seed)||
@@ -151,6 +154,14 @@ function readManual(){
      !['enemies','props','chests','walls','altars','loot'].every(k=>Array.isArray(data[k])))
     throw Error('Unreadable save');
   return data;
+}
+function readManual(){
+  try{return readSlot(manualKey);}
+  catch(error){
+    const prior=readSlot(manualKey+'.previous');
+    if(!prior)throw error;
+    return {...prior,recovered:true};
+  }
 }
 function updateSlot(){
   const button=$('manualLoad'),info=$('manualInfo');
@@ -160,7 +171,7 @@ function updateSlot(){
     const data=readManual();
     if(!data)return;
     button.hidden=false;
-    info.textContent=data.location+' · Floor '+data.player.depth+' · Level '+data.player.lvl+' · '+
+    info.textContent=(data.recovered?'Previous save recovered · ':'')+data.location+' · Floor '+data.player.depth+' · Level '+data.player.lvl+' · '+
       new Date(data.when).toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'});
   }catch{info.textContent='Could not read the saved game in this browser.'}
 }
@@ -172,6 +183,11 @@ function saveManual(){
   }
   try{
     const data=snapshotRun(),encoded=JSON.stringify(data);
+    // A corrupt current slot must never displace the last readable copy.
+    try{
+      const previous=readSlot(manualKey);
+      if(previous)localStorage.setItem(manualKey+'.previous',JSON.stringify(previous));
+    }catch{/* A full backup slot should not prevent a normal save. */}
     localStorage.setItem(manualKey,encoded);
     if(localStorage.getItem(manualKey)!==encoded)throw Error('Storage unavailable');
     notice.textContent='Saved on this browser at '+new Date(data.when).toLocaleTimeString()+'. Safe to abandon.';
@@ -224,10 +240,19 @@ function restoreManual(data){
     if(v){w.pressure.prime(v.x,v.y-.055,v.z);w.pressure.time=v.time;}
     w.tick(0,P);
   }
+  if(data.vigil&&W.vigil){
+    tune(W.vigil,data.vigil.progress);
+    W.vigil.cleared=data.vigil.cleared;
+    W.vigil.circle=data.vigil.circle;
+    if(W.vigil.circle){
+      const a=W.vigil.circle;
+      if(![a.x,a.y,a.z,a.t,a.duration].every(Number.isFinite))throw Error('Invalid ritual warning');
+    }
+  }
   const native=foes;
   foes=[];
   for(const q of data.enemies){
-    const e=q.type==='native'?native[q.index]:q.type==='lockkeeper'?
+    const e=q.type==='sentinel'?sentinel(W.vigil):q.type==='native'?native[q.index]:q.type==='lockkeeper'?
       makeEnemy('lockkeeper',0,1):makeEnemy('skeleton',0,Math.max(1,p.depth-1));
     if(!e)throw Error('Enemy layout changed');
     if(q.type==='lockkeeper'){e.lockkeeper=true;e.kind='brute';w.guardian=e;}
@@ -706,6 +731,15 @@ function kill(e, d, push) { if (!e.alive) return; e.alive = false;
     snd.play('chain',...pan(e.x,e.z));
   }
   casualty(e,foes,P,log,snd);
+  if(e.sentinel){
+    const v=W.vigil;
+    v.cleared=true;v.circle=null;v.warning.visible=v.inner.visible=false;
+    P.gold+=35;
+    drop('weapon',v.spawn.x,v.spawn.z,{...v.spawn,y:v.spawn.y+.55,rich:true});
+    msg(v.title+' falls · +35 gold',2600);
+    log('A weapon awaits at the summoning point.');
+    snd.play('level');
+  }
   if(e.frostwatch){
     P.gold+=12;
     drop('mana',e.x,e.z);
@@ -828,6 +862,24 @@ function loot(dt) { hold = null; let hd = 1.9; const look = (x, z, r) => { const
     }};
   }
   for (const o of W.rooms) if (o.altar && !o.altar.used) { const q = look(o.altar.x, o.altar.z, 2.7); if (q < 2.7 && !hold) hold = { t: `Pray at the altar\nRestores health and mana${arms.L.stage || arms.L.lost.size || arms.R.lost.size ? ', and what was cut away' : ''}, once`, act: 'pray', f: () => { o.altar.used = 1; lash = 0; arms.R.load(null); arms.L.load(null); body.load(null); if (gone) gone.lit = 0; P.hp = P.max; P.mp = P.mpm; snd.play('level'); sparks.burst(new V3(o.altar.x, 1.3, o.altar.z), 60, 1.6, [1.5, 3.5, 8], .02, 2, -.6); log('The altar goes quiet'); } }; }
+  if(!hold&&W.vigil?.progress<3)for(const q of W.vigil.seals){
+    if(q.on||look(q.x,q.z,2.25)>=9||!los(W,P.x,P.z,q.x,q.z))continue;
+    const v=W.vigil;
+    hold={t:'Touch '+q.name+' · '+v.clue,act:'reach',f:()=>{
+      if(v!==W.vigil||q.on||v.progress>=3||Math.hypot(P.x-q.x,P.z-q.z)>2.65)return;
+      const correct=q.id===v.order[v.progress];
+      tune(v,correct?v.progress+1:0);
+      snd.play(correct?'chain':'block',...pan(q.x,q.z));
+      combatFX.pulse(new V3(q.x,q.y+.36,q.z),correct?'frost':'fire',1.1,.44);
+      log(correct?q.name+' awakened · '+v.progress+'/3':'Seals reset · '+v.clue);
+      if(v.progress===3){
+        const e=sentinel(v);
+        scene.add(e.mesh);foes.push(e);pose(e,.01);foeBar(e);
+        msg(v.title+' rises',2300);snd.play('growl',...pan(e.x,e.z));
+        groundFX(e.x,e.z,3,'dust',1);
+      }
+    }};break;
+  }
   if(!hold)for(const b of W.breakables){
     if(!b.dispatch||!b.alive||look(b.x,b.z,2.15)>=9||!los(W,P.x,P.z,b.x,b.z))continue;
     const letter=b.dispatch;
@@ -886,7 +938,7 @@ function hud(dt) {
   if(patrolLabel.textContent!==note)patrolLabel.textContent=note;
   duelHUD(anim()); [[P.hp, P.max], [P.st, P.stm], [P.mp, P.mpm]].forEach(([a, b], i) => put('b' + i, clamp(a / b, 0, 1).toFixed(3), v => bars[i].style.transform = `scaleX(${v})`)); put('hp', `${Math.ceil(P.hp)} / ${Math.round(P.max)}`, v => hpT.textContent = v); put('staminaValue', `${Math.ceil(P.st)} / ${Math.round(P.stm)}`, v => $('staminaValue').textContent = v); put('manaValue', `${Math.ceil(P.mp)} / ${Math.round(P.mpm)}`, v => $('manaValue').textContent = v);
   put('level', P.lvl, v => $('levelText').textContent = 'Level ' + v); put('gold', P.gold, v => $('goldText').textContent = v + ' gold'); put('xp', clamp(P.xp / need(P.lvl), 0, 1).toFixed(3), v => $('xpFill').style.transform = `scaleX(${v})`); put('weapon', P.wn, v => $('weaponText').textContent = v); put('damage', Math.round(bladePower(P.dmg)), v => $('damageText').textContent = v + ' damage'); put('ky', !!P.key, v => $('haskey').hidden = !v); put('po', P.pots, v => { $('pots').textContent = v + ' left'; $('pots').parentNode.classList.toggle('depleted', v <= 0); }); put('bo', P.anim?.cd > 0 ? 'Cooling' : P.anim?.cinder>0 ? 'Free' : P.mp < 20 ? 'No mana' : 'Ready', v => { $('bolt').textContent = v; $('bolt').parentNode.classList.toggle('depleted', v !== 'Ready' && v !== 'Free'); });
-  ft -= dt; put('fo', ft > 0 && fe ? (fe.captain?'♛ Captain · ':'')+fe.K.name+(fe.missed&&fe.st==='rec'?' · COUNTER':'') : '', v => { $('foe').hidden = !v; $('foe').children[0].textContent = v; }); put('boss', !!(ft > 0 && (fe?.kind === 'boss' || fe?.lockkeeper)), v => $('foe').classList.toggle('boss', v)); if (fe) put('fh', clamp(fe.hp / fe.max, 0, 1).toFixed(3), v => foeB.style.transform = `scaleX(${v})`); put('ask', hold?.t || '', v => { const a = $('ask'); a.replaceChildren(); if (v) { const k = document.createElement('kbd'); k.textContent = 'E'; a.append(k, ' ' + v); } }); }
+  ft -= dt; put('fo', ft > 0 && fe ? (fe.sentinel?W.vigil?.title||'Guardian':(fe.captain?'♛ Captain · ':'')+fe.K.name)+(fe.missed&&fe.st==='rec'?' · COUNTER':'') : '', v => { $('foe').hidden = !v; $('foe').children[0].textContent = v; }); put('boss', !!(ft > 0 && (fe?.kind === 'boss' || fe?.lockkeeper)), v => $('foe').classList.toggle('boss', v)); if (fe) put('fh', clamp(fe.hp / fe.max, 0, 1).toFixed(3), v => foeB.style.transform = `scaleX(${v})`); put('ask', hold?.t || '', v => { const a = $('ask'); a.replaceChildren(); if (v) { const k = document.createElement('kbd'); k.textContent = 'E'; a.append(k, ' ' + v); } }); }
 const mc = document.createElement('canvas'); mc.width = mc.height = N * 8; const mx = mc.getContext('2d'), mm = $('map').getContext('2d');
 // Draw a short path along walkable cells, leaving the rest of the map hidden.
 function bellPath(dot) {
@@ -953,6 +1005,13 @@ function view(dt) { const a = anim(), k = 1 - Math.exp(-dt * 12), m = S.shk; sha
   // A heavy weapon drifts behind changes of direction, then settles after contact.
   const swingFeel=state==='play'&&a.st==='swing'?ez(.23,.48,a.t/(a.heavy?.62:.43))*(1-ez(.62,1,a.t/(a.heavy?.62:.43))):0;
   const rebound=(state==='play'?kk:0)*Math.min(1.35,feel.weight),flex=motion*(1-a.block*.7),breath=calm?(.003*Math.sin(T*1.37)+.0015*Math.sin(T*2.19)):0;
+  // Breath comes faster after sprinting and settles as stamina recovers.
+  const fatigue=1-clamp(P.st/Math.max(1,P.stm),0,1);
+  a.breathPhase=((a.breathPhase||0)+dt*(1.6+fatigue*2.9))%(2*Math.PI);
+  if(calm&&m>0){
+    const lift=Math.sin(a.breathPhase)*fatigue*m;
+    p[1]+=lift*.008;p[2]-=lift*.006;r[2]+=lift*.012;
+  }
   p[0]+=feel.x*flex; p[1]+=feel.y*flex+breath+rebound*.011*swingFeel; p[2]+=feel.z*flex+rebound*.018*swingFeel;
   r[0]+=feel.pitch*flex-rebound*.045*swingFeel; r[2]+=feel.roll*flex+kd*rebound*.055*swingFeel;
   r[1]+=kd*swingFeel*(feel.weight-1)*.11*motion;
@@ -1206,6 +1265,53 @@ function shots(dt) { let li = 0; bolts = bolts.filter(b => { b.t += dt; const p 
       }else smash(q, (q.x - p.x) / l, (q.z - p.z) / l, 5); } phys.blast(p.x, p.y, p.z, 4.2, 6.5); } return false; } if (li < 1) { const l = pool[li++]; l.position.copy(p); l.color.setRGB(c[0] / 9, c[1] / 9, c[2] / 9); l.intensity = 16; } return true; }); if (!li) pool[0].intensity = 0; if (boom) { boom.t -= dt; pool[1].position.copy(boom.p); pool[1].color.setRGB(boom.c[0] / 9, boom.c[1] / 9, boom.c[2] / 9); pool[1].intensity = Math.max(0, boom.t) * 150; if (boom.t <= 0) boom = null; } else pool[1].intensity = 0; }
 let boom = null, ct = 0, mpt = 0;
 // World flames emit a few drifting embers and occasional low-opacity smoke.
+function sentinel(v){
+  const e=makeEnemy('brute',W.depth,W.depth),{x,y,z}=v.spawn;
+  v.guard=e;
+  Object.assign(e,{x,y,z,sentinel:true,home:[x,z],safe:[x,z],st:'rise',seen:true,rite:4});
+  e.max=e.hp=Math.round(e.max*1.55);
+  e.mesh.position.set(x,y,z);markCaptain(e);
+  e.crest.scale.setScalar(1.35);regalia(e,W.depth);
+  return e;
+}
+const riteFX={
+  warn(){snd.play('warn');log('Move beyond the gold ring');},
+  blast(a,r){
+    const p=new V3(a.x,a.y+.14,a.z);
+    combatFX.pulse(p,'fire',r,.5);groundFX(a.x,a.z,r*1.8,'dust',1);
+    sparks.burst(p,55,4,[12,4,.5],.022,.64,5);
+    snd.play('boom',...pan(a.x,a.z));
+    if(W.depth===2)combatFX.pulse(p,'frost',r,.66);
+    if(Math.hypot(P.x-a.x,P.z-a.z)<r&&Math.abs(P.gy-a.y)<1.3&&los(W,a.x,a.z,P.x,P.z))
+      hitPlayer(12+P.depth*2,a.x,a.z,null,true);
+  }
+};
+function chamberStep(dt){
+  const v=W.vigil;
+  if(v){
+    if(v.guard?.alive)omen(v,v.guard,P,dt,riteFX);
+    for(const q of v.seals){
+      q.root.visible=Math.hypot(q.x-P.x,q.z-P.z)<26;
+      if(!q.root.visible)continue;
+      q.icon.rotation.z=P.yaw;
+      q.icon.position.y=.07+(q.on ? .19:.035)*(1.25+Math.sin(T*2+q.id)*.4);
+    }
+  }
+  const r=W.rooms[W.room[Math.floor(P.z/C)*N+Math.floor(P.x/C)]];
+  if(!r)return;
+  if(v&&r.i===v.room&&!v.noticed&&v.progress<3){
+    v.noticed=true;log('Three seals · '+v.clue+' · M to review');
+  }
+  if(T<(W.nextEcho||0))return;
+  W.nextEcho=T+5+Math.sin(T*.61)*1.6;
+  const x=(r.cx+.5)*C,z=(r.cz+.5)*C;
+  const [side,gain]=pan(x,z),space=Math.min(1,r.w*r.d/40);
+  const timber=r.type==='store'||r.type==='library',bone=r.type==='crypt';
+  const hz=timber?430:bone?1800:W.th.wet>.5?930:250;
+  snd.noise(hz,hz*.28,timber ? .65:1.4,.038*gain,1.25,'bandpass',side);
+  snd.noise(hz*.64,95,1.25+space,.021*gain,1,'bandpass',-side*.64,.07+.17*space);
+  if(bone||timber)snd.play(bone?'chain':'knock',side,.09*gain);
+}
 function ambientFlames(){
   if(!W?.flames?.length)return;
   const ticks=W.emberTicks||=(new Float32Array(W.flames.length));
@@ -1216,7 +1322,7 @@ function ambientFlames(){
     ticks[i]=T+(large?.25:.78)+v*.55;
     const a=v*Math.PI*2, r=.075*q[3],k=large?1.1:.74;
     sparks.add(q[0]+Math.cos(a)*r,q[1]+.16*q[3],q[2]+Math.sin(a)*r,Math.cos(a)*.22,.42+v*.75,Math.sin(a)*.22,5.5*k,2.05*k,.27*k,.004+v*.004,.64+v*.45,-.35);
-    if(large&&v>.78)sparks.add(q[0],q[1]+.32,q[2],Math.cos(a)*.08,.25,Math.sin(a)*.08,.07,.06,.052,-.15,1.4,-.12);
+    if((large&&v>.58)||v>.88)sparks.add(q[0],q[1]+.32,q[2],Math.cos(a)*.08,.25,Math.sin(a)*.08,.07,.06,.052,-.15,1.4,-.12);
   }
 }
 function disturbWater(x,z,power){
@@ -1244,7 +1350,7 @@ function ceilingDrips() {
     q.splash=T+fall;sparks.add(q.x,q.y,q.z,0,0,0,.32,.65,.60,.0055,fall+.045,9);
   }
 }
-function sim(dt) { if (stop > 0) { stop -= dt; dt *= .06; } T += dt; U.uTime.value = T; [gx, gy] = pad(dt); if (state === 'play') { player(dt); millStep(dt); enemies(dt); shots(dt); if(burning.size)burnStep(dt); phys.step(dt, P, foes, rattle); if (state === 'play') { W.traps.step(dt, T, P, foes, hooks); } if (state === 'play') loot(dt); hud(dt); } else if (state === 'dead') { for (const e of foes) if (e.alive && e.seen && e.kind !== 'boss' && (e.st === 'chase' || e.st === 'alert')) { e.st = 'idle'; rest(e); } enemies(dt * .6); shots(dt); hud(dt); } ceilingDrips(); ambientFlames(); sparks.step(dt); combatFX.step(dt); chips.step(dt); trail.step(dt); foeTrail.step(dt, 5); glints.step(dt); if (state === 'play') waves.step(dt, P, null, w => { if (anim().inv > 0) {
+function sim(dt) { if (stop > 0) { stop -= dt; dt *= .06; } T += dt; U.uTime.value = T; [gx, gy] = pad(dt); if (state === 'play') { player(dt); millStep(dt); chamberStep(dt); enemies(dt); shots(dt); if(burning.size)burnStep(dt); phys.step(dt, P, foes, rattle); if (state === 'play') { W.traps.step(dt, T, P, foes, hooks); } if (state === 'play') loot(dt); hud(dt); } else if (state === 'dead') { for (const e of foes) if (e.alive && e.seen && e.kind !== 'boss' && (e.st === 'chase' || e.st === 'alert')) { e.st = 'idle'; rest(e); } enemies(dt * .6); shots(dt); hud(dt); } ceilingDrips(); ambientFlames(); sparks.step(dt); combatFX.step(dt); chips.step(dt); trail.step(dt); foeTrail.step(dt, 5); glints.step(dt); if (state === 'play') waves.step(dt, P, null, w => { if (anim().inv > 0) {
     anim().cinder=6;
     log('Fire caught · Your next bolt is free');
     snd.tone(360,900,.32,.11);

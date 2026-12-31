@@ -35,6 +35,7 @@ export function createChart(n,size){
           <span style="color:#97cffe">⇩ &nbsp; Exit</span><span style="color:#edb9ff">◆ &nbsp; Waypoint</span>
           <span style="color:#a5ecfa">⚙ &nbsp; Sluice</span><span style="color:#fff3df">▲ &nbsp; You</span>
         </div>
+        <p id="sealClue" hidden></p>
         <details id="dispatchLog"><summary style="cursor:pointer;color:#ffac94"></summary><div></div></details>
         <p id="chartStats"></p>
         <label for="routeRoom">Discovered rooms</label>
@@ -93,7 +94,14 @@ export function createChart(n,size){
     }
     picker.replaceChildren(new Option(best.size?'Choose a destination…':'No routes yet',''));
     for(const [o,{i}] of best)picker.add(new Option(o.landmark+(o.patrol?.active?(o.patrol.left?' · ⚔ '+o.patrol.left:' · Cleared'):''),String(i)));
-    picker.disabled=!best.size;
+    if(world.vigil?.progress<3){
+      for(const q of world.vigil.seals){
+        const id=cell(q);
+        if(!q.on&&known[id]&&id!==start&&route(world,known,n,start,id).length)
+          picker.add(new Option('Seal · '+q.name,String(id)));
+      }
+    }
+    picker.disabled=picker.options.length<2;
   }
   picker.onchange=()=>{
     world.pin=picker.value===''?null:Number(picker.value);
@@ -142,6 +150,14 @@ export function createChart(n,size){
       const x=X(p.x/size),y=Z(p.z/size);
       ctx.font='bold 35px sans-serif';ctx.lineWidth=7;ctx.strokeStyle='#0c1516';ctx.strokeText(glyph,x,y);
       ctx.fillStyle=color;ctx.fillText(glyph,x,y);
+    }
+    const v=world.vigil,clue=$('#sealClue');
+    clue.hidden=true;
+    if(v&&v.seals.some(q=>known[cell(q)])){
+      clue.hidden=false;
+      clue.textContent=v.cleared?v.title+' defeated':v.progress===3?v.title+' awakened':'Seals '+v.progress+'/3 · '+v.clue;
+      for(const q of v.seals)icon(q,['☀','≈','☽'][q.id],q.on?'#7effee':'#ffbb69');
+      if(v.cleared)icon(v.spawn,'✧','#ffe398');
     }
     const letters=world.breakables.filter(b=>b.dispatch).sort((a,b)=>a.dispatch.number-b.dispatch.number);
     const journal=$('#dispatchLog'),pages=journal.querySelector('div');
