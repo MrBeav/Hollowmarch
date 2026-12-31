@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CONTACT_LIMIT } from './actor-light.js';
 const speck = () => { const d = new Uint8Array(65536); let s = 77; for (let i = 0; i < d.length; i++) { s = Math.imul(s ^ s >>> 15, s | 1); s ^= s + Math.imul(s ^ s >>> 7, s | 61); d[i] = Math.imul(s ^ i * 2654435761, 1597334677) >>> 24; } const t = new THREE.DataTexture(d, 256, 256, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
-export const U = { uMill:{value:new THREE.Vector4(-100,-100,0,0)}, uFootWaves:{value:Array.from({length:4},()=>new THREE.Vector3(0,0,-100))}, uToll:{value:new THREE.Vector3(0,0,-100)}, uDraft:{value:new THREE.Vector4(0,0,0,-100)}, uNz:{value:speck()}, uL0:{value:null}, uL1:{value:null}, uL2:{value:null}, uGD:{value:null}, uLB:{value:1}, uGI:{value:1}, uTime:{value:0}, uWall:{value:new THREE.Color(1,1,1)}, uWet:{value:.5}, uGround:{value:null}, uGroundOn:{value:0}, uPom:{value:1}, uDet:{value:0}, uPsh:{value:0}, uActorFire:{value:new THREE.Vector3(1,.65,.36)}, uActorPower:{value:new THREE.Vector3()}, uContactCount:{value:0}, uContacts:{value:Array.from({length:CONTACT_LIMIT},()=>new THREE.Vector4())}, uT1:{value:new THREE.Vector4()}, uT2:{value:new THREE.Vector4()}, uT3:{value:new THREE.Vector4()} };
+export const U = { uImpacts:{value:Array.from({length:6},()=>new THREE.Vector4(0,0,-100,0))}, uMill:{value:new THREE.Vector4(-100,-100,0,0)}, uFootWaves:{value:Array.from({length:4},()=>new THREE.Vector3(0,0,-100))}, uToll:{value:new THREE.Vector3(0,0,-100)}, uDraft:{value:new THREE.Vector4(0,0,0,-100)}, uNz:{value:speck()}, uL0:{value:null}, uL1:{value:null}, uL2:{value:null}, uGD:{value:null}, uLB:{value:1}, uGI:{value:1}, uTime:{value:0}, uWall:{value:new THREE.Color(1,1,1)}, uWet:{value:.5}, uGround:{value:null}, uGroundOn:{value:0}, uPom:{value:1}, uDet:{value:0}, uPsh:{value:0}, uActorFire:{value:new THREE.Vector3(1,.65,.36)}, uActorPower:{value:new THREE.Vector3()}, uContactCount:{value:0}, uContacts:{value:Array.from({length:CONTACT_LIMIT},()=>new THREE.Vector4())}, uT1:{value:new THREE.Vector4()}, uT2:{value:new THREE.Vector4()}, uT3:{value:new THREE.Vector4()} };
 export const EXT = {}; // scanned materials and gear, filled in by assets.js
 export let TEX = null; const live = new Set(); // swap textures under every material without rebuilding them
 export const setTex = t => { const old = TEX; TEX = t; for (const m of live) { m.own.uA.value = t[m.tex].a; m.own.uB.value = t[m.tex].b; if (m.own.uDA) { m.own.uDA.value = t.carved.a; m.own.uDB.value = t.carved.b; } } if (old) for (const k in old) old[k].rt.dispose(); };
@@ -11,13 +11,13 @@ export const setTex = t => { const old = TEX; TEX = t; for (const m of live) { m
 export const TILE = { wall: 1.2, floor: 1, cobble: 1.25, vault: 1.5, drum: 1.35, carved: .5, wood: .6 };
 const VH = `varying vec2 vT; varying vec3 vWP; uniform float uTile;
 #ifdef BANNER_MOTION
- uniform float uTime; uniform vec4 uDraft; varying vec3 vBannerRest;
+ uniform float uTime; uniform vec4 uDraft; uniform vec3 uToll; varying vec3 vBannerRest;
 #endif
 #ifdef ENEMY_FINISH
  varying vec3 vEnemyRest;
 #endif
 `;
-export const WATER_WAVES = /* glsl */ ` uniform vec3 uFootWaves[4];
+export const WATER_WAVES = /* glsl */ ` uniform vec3 uFootWaves[4]; uniform vec4 uImpacts[6];
  // A step emits a narrow leading crest and a weaker train of ripples.
  vec2 surfaceWaves(vec2 pos) {
    vec2 slope=vec2(0.);
@@ -29,6 +29,19 @@ export const WATER_WAVES = /* glsl */ ` uniform vec3 uFootWaves[4];
        float falloff=(1.-smoothstep(.0,1.65,age))*(1.-smoothstep(.0,.42,abs(d)));
        slope+=v/r*cos(26.*d)*falloff*.23;
      }
+   }
+   // Fine capillary rings from roof leaks and broader spell wakes.
+   for(int i=0;i<6;i++){
+     vec4 impact=uImpacts[i];
+     float age=uTime-impact.z;
+     if(age<0.||age>=1.4)continue;
+     vec2 v=pos-impact.xy;
+     float r=max(length(v),.007);
+     float d=r-age*mix(.73,1.83,impact.w);
+     float width=mix(.135,.39,impact.w);
+     float crest=cos(d*mix(63.,27.,impact.w));
+     float envelope=(1.-smoothstep(0.,width,abs(d)))*(1.-smoothstep(.05,1.4,age));
+     slope+=v/r*crest*envelope*impact.w*.36;
    }
    return slope;
  }
@@ -448,6 +461,14 @@ export function surf(tex, o = {}) {
        float clothWave=.025+.023*sin(uTime*1.45+clothPhase+clothT*5.+uv.x*3.5)+.014*sin(uTime*2.4-clothT*7.+clothPhase);
        float age=max(0.,uTime-uDraft.w);
        float gust=uDraft.z*exp(-age*2.5)*(1.-smoothstep(1.,5.,distance(position.xz,uDraft.xy)))*sin(age*8.-clothT*4.);
+       // A pressure front travels from the bell at the speed of the water wake.
+       vec2 away=vBannerRest.xz-uToll.xy;
+       float span=length(away);
+       float phase=uTime-uToll.z-span/4.5;
+       float pulse=sin(phase*10.-clothT*.8)*exp(-max(phase,0.)*2.6)*smoothstep(0.,.12,phase);
+       float billow=pulse*(1.-smoothstep(2.,15.,span));
+       transformed.xz+=away/max(.01,span)*billow*clothT*clothT*.21;
+       transformed.y+=abs(billow)*clothT*clothT*.055;
        vec2 outward=normal.xz/max(length(normal.xz),.01);
        transformed.xz+=outward*clothT*clothT*max(0.,clothWave+gust*.048);
        transformed.y+=clothT*clothT*.008*sin(uTime*1.8+clothPhase+uv.x*5.);

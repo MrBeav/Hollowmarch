@@ -76,7 +76,7 @@ function clearCombatFX() { burning.clear(); U.uContactCount.value=0; combatFX.cl
 function groundFX(x,z,r,kind='dust',life=.6) { if (!W.open(x / C | 0,z / C | 0)) return; const y=W.fy(x,z); if (Number.isFinite(y) && y>-2) combatFX.ground(new V3(x,y+.045,z),r,kind,life); }
 function build(depth) {
   clearCombatFX(); resetActorTorches(); arrive.t && clearTimeout(arrive.t); if (W) { W.blade?.removeFromParent(); scene.remove(W.group); sweepOld(); emptyOut(W); oldW = W; } foes.forEach(e => { scene.remove(e.mesh); e.loose?.forEach(d => d.b.removeFromParent()); e.mesh.skeleton.dispose(); }); bolts.forEach(b => objs.remove(b.m)); objs.clear(); if (gone && lash > 0) { lash = 0; arms.L.stage = 2; arms.L.show(); } gone = null; foes = []; bolts = []; items = []; chests = [];
-  phys?.free(); phys = null; decals?.clear(); waves?.clear(); W = generate(P.seed, depth); U.uMill.value.set(W.works?.x??-100,W.works?.z??-100,1,1); U.uToll.value.z = -100; for (const v of U.uFootWaves.value) v.z = -100; phys = new Props(W, bits ||= new Bits()); scene.add(bits.group); post.floor(W, N * 8); W.mats.beam.visible = !Q[S.q].shaft; W.moons = W.skies.slice(); W.bell = W.chests.find(c => c.bell); W.ledger = W.rooms.find(o => o.ledger)?.ledger; post.fx.uTC.value.set(...W.th.torch); activate(W); scene.add(W.group); flames.set([...W.flames, [0, -9, 0, .3]], W.th.torch); post.fx.uDens.value = W.th.dens; dust.mesh.material.uniforms.uE.value = depth % 3 === 0 ? 1 : 0; dust.mesh.material.uniforms.uMood.value=W.th.look||0;
+  phys?.free(); phys = null; decals?.clear(); waves?.clear(); W = generate(P.seed, depth); U.uMill.value.set(W.works?.x??-100,W.works?.z??-100,1,1); U.uToll.value.z = -100; for (const v of [...U.uFootWaves.value,...U.uImpacts.value]) v.z = -100; phys = new Props(W, bits ||= new Bits()); scene.add(bits.group); post.floor(W, N * 8); W.mats.beam.visible = !Q[S.q].shaft; W.moons = W.skies.slice(); W.bell = W.chests.find(c => c.bell); W.ledger = W.rooms.find(o => o.ledger)?.ledger; post.fx.uTC.value.set(...W.th.torch); activate(W); scene.add(W.group); flames.set([...W.flames, [0, -9, 0, .3]], W.th.torch); post.fx.uDens.value = W.th.dens; dust.mesh.material.uniforms.uE.value = depth % 3 === 0 ? 1 : 0; dust.mesh.material.uniforms.uMood.value=W.th.look||0;
   W.spawns.forEach((s, i) => { const e = makeEnemy(s.frostwatch?'frostwatch':s.kind,i,depth);
     if(s.frostwatch){e.kind='archer';e.frostwatch=true;e.volley=0;}
     e.spawnIndex=i; e.x = s.x; e.z = s.z; e.home = [s.x, s.z]; e.y = W.fy(s.x, s.z); e.safe = [s.x, s.z]; e.mesh.position.set(s.x, e.y, s.z); pose(e, 1); scene.add(e.mesh); foes.push(e); });
@@ -1068,7 +1068,17 @@ function turnShot(b){
   log(b.arrow?'Arrow returned':'Spell returned');
   return true;
 }
-function shots(dt) { let li = 0; bolts = bolts.filter(b => { b.t += dt; const p = b.m.position; let dead = b.t > 4; for (let s = 0; s < 2 && !dead; s++) { p.addScaledVector(b.v, dt / 2); const cx = p.x / C | 0, cz = p.z / C | 0; if (!W.open(cx, cz) || p.y < W.fy(p.x, p.z) + .03 || p.y > W.H[cz * N + cx]) dead = true; for (const o of W.bk.get(cz * N + cx) || []) if (o.r > .4 && p.y < 1.2 && Math.hypot(p.x - o.x, p.z - o.z) < o.r) dead = true; if(dead)break; if (b.mine) {
+function shots(dt) { let li = 0; bolts = bolts.filter(b => { b.t += dt; const p = b.m.position; let dead = b.t > 4; for (let s = 0; s < 2 && !dead; s++) { p.addScaledVector(b.v, dt / 2); const cx = p.x / C | 0, cz = p.z / C | 0;
+    if(!b.splashed&&p.y<=SURFACE&&b.v.y<0&&W.open(cx,cz)&&W.F.wet(p.x,p.z)){
+      b.splashed=true;
+      disturbWater(p.x,p.z,b.arrow ? .38 : b.cinder ? 1 : .79);
+      sparks.burst(new V3(p.x,SURFACE,p.z),b.arrow?5:17,1.6,[.29,.49,.55],.009,.38,8);
+      if(b.mine&&!b.returned&&!b.arrow){
+        for(let i=0;i<5;i++)sparks.add(p.x,SURFACE,p.z,.2*Math.cos(i*1.26),.55+i*.11,.2*Math.sin(i*1.26),.18,.22,.23,-.09,.7,-.18);
+        snd.noise(4800,550,.37,.115,1,'bandpass',pan(p.x,p.z)[0]);
+      }
+    }
+    if (!W.open(cx, cz) || p.y < W.fy(p.x, p.z) + .03 || p.y > W.H[cz * N + cx]) dead = true; for (const o of W.bk.get(cz * N + cx) || []) if (o.r > .4 && p.y < 1.2 && Math.hypot(p.x - o.x, p.z - o.z) < o.r) dead = true; if(dead)break; if (b.mine) {
       if(!b.arrow&&!b.returned)for(const q of W.breakables){
         if(q.k==='barrel'&&q.alive&&p.y>(q.y||0)-.03&&p.y<(q.y||0)+.95*q.s&&Math.hypot(q.x-p.x,q.z-p.z)<.4*q.s){dead=true;break;}
       }
@@ -1120,11 +1130,25 @@ function ambientFlames(){
     if(large&&v>.78)sparks.add(q[0],q[1]+.32,q[2],Math.cos(a)*.08,.25,Math.sin(a)*.08,.07,.06,.052,-.15,1.4,-.12);
   }
 }
+function disturbWater(x,z,power){
+  const ring=U.uImpacts.value.reduce((a,b)=>a.z<b.z?a:b);
+  ring.set(x,z,T,power);
+}
 function ceilingDrips() {
   if(!W?.drips?.length) return;
   for(const q of W.drips){
     if(Math.hypot(q.x-cam.position.x,q.z-cam.position.z)>13) {q.splash=0;continue;}
-    if(q.splash && T>=q.splash){q.splash=0;for(let i=0;i<3;i++){const a=i*2.094+q.phase;sparks.add(q.x,q.floor+.045,q.z,Math.cos(a)*.25,.22,Math.sin(a)*.25,.24,.52,.48,.005,.22,5);}}
+    if(q.splash && T>=q.splash){
+      q.splash=0;
+      if(q.water){
+        disturbWater(q.x,q.z,.24);
+        if(state==='play'&&Math.hypot(P.x-q.x,P.z-q.z)<7&&los(W,P.x,P.z,q.x,q.z)){
+          const [side,gain]=pan(q.x,q.z);
+          snd.tone(730+q.phase*80,1430,.082,.022*gain,'sine',side);
+          snd.noise(1700,560,.089,.033*gain,1.2,'bandpass',side);
+        }
+      }
+      for(let i=0;i<3;i++){const a=i*2.094+q.phase;sparks.add(q.x,q.floor+.045,q.z,Math.cos(a)*.25,.22,Math.sin(a)*.25,.24,.52,.48,.005,.22,5);}}
     if(q.next==null)q.next=T+q.phase;
     if(T<q.next)continue;
     q.next=T+q.period;const fall=Math.sqrt(2*(q.y-q.floor)/9);

@@ -98,7 +98,21 @@ export class Post {
         #endif
         c+=uPC*mine*scatter/(dot(w,w)+1.2)*.135;
         #ifdef SHAFT
-         for(int m=0;m<2;m++)if(uM[m].w>.01){vec2 q=p.xz-uM[m].xy;q-=vec2(.16,.10)*(uM[m].z-p.y);float r=max(abs(q.x),abs(q.y));float e=(1.-smoothstep(1.1,1.5,r+.3*(n3(vec3(q*3.1,uTime*.04))-.5)))*(.55+.9*n3(vec3(p.x*2.6,p.y*.35-uTime*.05,p.z*2.6)));c+=uMC*uM[m].w*e*smoothstep(-.4,.8,p.y);dn+=e*.05*uM[m].w;}
+         // Project the overhead opening through the same moving haze at each depth.
+         for(int m=0;m<2;m++)if(uM[m].w>.01){
+           float dropHeight=uM[m].z-p.y;
+           vec2 q=p.xz-uM[m].xy-vec2(.16,.10)*dropHeight;
+           float r=max(abs(q.x),abs(q.y));
+           if(r>1.84||dropHeight<-.15)continue;
+           float rim=n3(vec3(q*3.1,uTime*.04))-.5;
+           float edge=1.-smoothstep(.94,1.48+min(.16,.014*max(dropHeight,0.)),r+rim*.26);
+           float dust=n3(vec3(p.x*2.6,p.y*.35-uTime*.05,p.z*2.6));
+           float bands=.5+.5*cos((q.x-.22*q.y)*10.+rim*1.6);
+           float shaft=edge*(.55+.9*dust)*(.68+.48*bands)*uM[m].w;
+           float phaseBoost=1.+.48*pow(max(0.,dot(d,normalize(vec3(-.16,1.,-.10)))),4.);
+           c+=uMC*shaft*phaseBoost*smoothstep(-.44,.68,p.y);
+           dn+=shaft*.05;
+         }
         #endif
         float a=exp(-dn*stepLen);acc+=T*(1.-a)*c;T*=a;}
        float ao=1.;
@@ -164,7 +178,7 @@ export class Post {
        #endif
        float d0=ld(textureLod(tD,vUv,0.).x),W=0.,T=0.,A=0.;vec3 f=vec3(0);vec2 b=floor(vUv/px-.5);vec2 fr=vUv/px-.5-b;
        for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 o=vec2(x,y),u=(b+o+.5)*px;vec4 s=textureLod(tF,u,0.);float w=(x==0?1.-fr.x:fr.x)*(y==0?1.-fr.y:fr.y)+.001;w/=.02+abs(ld(textureLod(tD,u,0.).x)-d0)/d0;W+=w;f+=s.rgb*w;T+=floor(s.a)/63.*w;A+=fract(s.a)/.98*w;}
-       A=mix(A/W,1.,smoothstep(1.5,6.,dot(c.rgb,vec3(.33))));gl_FragColor=vec4(min(c.rgb*A*(T/W)+f/W,vec3(60.)),1.);}`, { t:u(null), tF:u(null), tD:u(null), px:u(new THREE.Vector2()), uN:u(.05), uF:u(60), uIP:this.fx.uIP, uP:this.fx.uP, uCW:this.fx.uCW, uUp:u(new THREE.Vector3()), uFootWaves:U.uFootWaves, uToll:U.uToll, uTime:U.uTime, uFr:this.fx.uFr });
+       A=mix(A/W,1.,smoothstep(1.5,6.,dot(c.rgb,vec3(.33))));gl_FragColor=vec4(min(c.rgb*A*(T/W)+f/W,vec3(60.)),1.);}`, { t:u(null), tF:u(null), tD:u(null), px:u(new THREE.Vector2()), uN:u(.05), uF:u(60), uIP:this.fx.uIP, uP:this.fx.uP, uCW:this.fx.uCW, uUp:u(new THREE.Vector3()), uImpacts:U.uImpacts, uFootWaves:U.uFootWaves, uToll:U.uToll, uTime:U.uTime, uFr:this.fx.uFr });
     // smoother edges: each frame looks from a slightly different spot, and is blended with what the last frames saw there
     this.taa = mk(/* glsl */`uniform sampler2D t,tH,tD;uniform mat4 uIP,uRe;uniform vec2 px,uJ;uniform float uN,uF,uK;
       vec3 tY(vec3 c){c=c/(1.+max(c.r,max(c.g,c.b)));return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}

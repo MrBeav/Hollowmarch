@@ -1,6 +1,6 @@
 // Dungeon generator: rooms and corridors, architecture merged into chunks, light baked on the CPU.
 import * as THREE from 'three';
-import { Field, PIECES, pieceGrid, shape, secrets, raise, shuffle, Traps } from './spaces.js';
+import { SURFACE, Field, PIECES, pieceGrid, shape, secrets, raise, shuffle, Traps } from './spaces.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { surf, glow, U, TILE } from './materials.js';
 export const N = 40, C = 3, CH = 5, LT = 8, G = N * LT;
@@ -549,6 +549,17 @@ export function generate(seed, depth, planOnly = false) {
     for (const m of c.g.children) for (const n in m.geometry.attributes) m.geometry.attributes[n].onUpload(freed); for(const o of c.objs)c.g.add(o); }
   const bmesh = {}; for (const b of breakables) { (bmesh[b.frost?'frostUrn':b.k] ||= []).push(b); } const insts = [];
   for (const k in bmesh) { const l = bmesh[k]; for (const { m, g } of pr(k)) { const im = new THREE.InstancedMesh(g, mats[m], l.length); im.castShadow = im.receiveShadow = true; im.userData.l = l; insts.push(im); l.forEach((b, i) => { b.m = new M4().compose(new V3(b.x, 0, b.z), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), b.ry), new V3(b.s, b.s, b.s)); im.setMatrixAt(i, b.m); }); im.computeBoundingSphere(); group.add(im); } }
+  // Locate persistent leaks above water without perturbing the layout seed.
+  const lastLeak=[];
+  for(let z=1;z<N-1;z++)for(let x=1;x<N-1;x++){
+    const i=id(x,z);
+    if(F.k[i]!=='~'||H[i]<1.8)continue;
+    const dripRand=rng(i*397+depth*773);
+    const px=(x+.2+.6*dripRand())*C,pz=(z+.2+.6*dripRand())*C;
+    if(!F.wet(px,pz)||lastLeak.some(q=>Math.hypot(q.x-px,q.z-pz)<4.7))continue;
+    const leak={x:px,z:pz,y:Math.min(H[i]-.15,6),floor:SURFACE,water:true,period:2.25+dripRand()*2.65,phase:dripRand()*3};
+    drips.push(leak);lastLeak.push(leak);
+  }
   const W = { works: rooms.find(o=>o.works)?.works, seed, depth, th, boss, H, room, rooms, start, exit, exitPos, open, id, flow, mats, group, chunks, solids, lights, flames, breakables, chests, spawns, tall, drips, decor, chains: hung, skies: vaults.skies, insts, F, isOpen, shut, secrets: hid, fy: (x, z) => F.at(x, z) };
   const bk = new Map(); for (const s of solids) { for (let z = (s.z - 1.2) / C | 0; z <= ((s.z + 1.2) / C | 0); z++) for (let x = (s.x - 1.2) / C | 0; x <= ((s.x + 1.2) / C | 0); x++) { const k = id(x, z); bk.has(k) ? bk.get(k).push(s) : bk.set(k, [s]); } } W.bk = bk;
   bake(W); W.traps = new Traps(W, F, kit); return W;
@@ -606,6 +617,12 @@ export function swayDecor(W,dt,time,eye,wind){
     const force=near?Math.max(0,1-d/2.5)*.018:0;
     q.vx+=( (a-q.ax)*w*w-(wind?.vz||0)*force )*step;
     q.vz+=( (b-q.az)*w*w+(wind?.vx||0)*force )*step;
+    const toll=U.uToll.value,dx=q.x-toll.x,dz=q.z-toll.y,radius=Math.hypot(dx,dz);
+    const age=time-toll.z-radius/4.5;
+    if(radius<15&&radius>.05&&age>=0&&age<.36){
+      const force=Math.sin(age*Math.PI/.36)*(1-radius/15)*1.24*step/radius;
+      q.vx+=dz*force;q.vz-=dx*force;
+    }
     const drag=Math.exp(-step*.95);
     q.vx*=drag;q.vz*=drag;
     const ax=q.ax+q.vx*step,az=q.az+q.vz*step;
