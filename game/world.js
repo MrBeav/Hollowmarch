@@ -77,6 +77,20 @@ const P = {
     o.push({m:'wood',g:at(new THREE.CylinderGeometry(.026,.024,.025,12),.08,.892,-.04),s:2});
     return o;
   },
+  dispatch() {
+    const parts=P.crate();
+    for(let face=0;face<4;face++){
+      const a=face*Math.PI/2;
+      const badge=(m,g,y,z)=>parts.push({m,g:at(g,z*Math.sin(a),y,z*Math.cos(a),0,a)});
+      badge('cloth',bev(.19,.65,.019,.005),.42,.41);
+      badge('wax',bev(.24,.19,.016,.004),.48,.429);
+      badge('sealDark',new THREE.CylinderGeometry(.11,.11,.029,16).rotateX(Math.PI/2),.36,.45);
+      badge('gold',new THREE.TorusGeometry(.087,.012,6,24),.36,.47);
+      badge('sigil',bev(.069,.069,.018,.006).rotateZ(Math.PI/4),.36,.47);
+    }
+    for(const a of [0,Math.PI/2])parts.push({m:'cloth',g:at(bev(.19,.018,.82,.005),0,.795,0,0,a)});
+    return parts;
+  },
   crate() {
     // Individual boards rather than one smooth box, with real seams, braces and forged nails.
     const o=[{m:'wood',g:at(bev(.64,.64,.64,.012),0,.40,0)}];
@@ -549,7 +563,23 @@ export function generate(seed, depth, planOnly = false) {
       const g = l.length > 1 ? mergeGeometries(l) : l[0]; g.computeBoundingSphere(); if (!['floor', 'cobble', 'ceil', 'rib', 'banner', 'cflame', 'pane', 'sigil', 'seal', 'sealDark', 'web', 'fungus', 'water', 'sky', 'beam', 'hole'].includes(k)) cast[mats[k].side === THREE.DoubleSide ? 1 : 0].push(g); const m = new THREE.Mesh(g, mats[k]); m.receiveShadow = !['cflame', 'sky', 'beam', 'hole'].includes(k); m.matrixAutoUpdate = false; c.g.add(m); l.forEach(x => x !== g && x.dispose()); }
     cast.forEach((l, i) => { if (!l.length) return; const m = new THREE.Mesh(solid3(l), SHELL[i]); m.castShadow = true; m.matrixAutoUpdate = false; m.renderOrder = -10; c.g.add(m); });
     for (const m of c.g.children) for (const n in m.geometry.attributes) m.geometry.attributes[n].onUpload(freed); for(const o of c.objs)c.g.add(o); }
-  const bmesh = {}; for (const b of breakables) { (bmesh[b.frost?'frostUrn':b.k] ||= []).push(b); } const insts = [];
+  // Keep the original prop order and physics keys so older runs still load.
+  const letters=[
+    ['I signed six men aboard. The boy hid under the sail.','At the far bank I counted seven pairs of boots.','The boy stepped ashore barefoot. I left the seventh pair on the boat.'],
+    ['The bone choir sings at the change of watch.','I packed wool in my ears. I still heard every word.','Tonight I kept my mouth shut. The choir fell silent.'],
+    ['The king paid me to ferry a brazier across the ash.','Halfway over, the coals began to beg for water.','I tipped them out. The king’s crown floated to the surface.']
+  ][Math.max(0,depth-1)%3];
+  const crates=breakables.filter(b=>b.k==='crate'),usedRooms=new Set();
+  const roomOf=b=>room[id(Math.floor(b.x/C),Math.floor(b.z/C))];
+  const stops=[];
+  for(const b of crates){
+    const i=roomOf(b);
+    if(i<0||usedRooms.has(i))continue;
+    usedRooms.add(i);stops.push(b);
+  }
+  for(const b of crates)if(!stops.includes(b))stops.push(b);
+  stops.slice(0,3).forEach((b,i)=>b.dispatch={number:i+1,text:letters[i],item:['potion','mana','gold'][i]});
+  const bmesh = {}; for (const b of breakables) { (bmesh[b.dispatch?'dispatch':b.frost?'frostUrn':b.k] ||= []).push(b); } const insts = [];
   for (const k in bmesh) { const l = bmesh[k]; for (const { m, g } of pr(k)) { const im = new THREE.InstancedMesh(g, mats[m], l.length); im.castShadow = im.receiveShadow = true; im.userData.l = l; insts.push(im); l.forEach((b, i) => { b.m = new M4().compose(new V3(b.x, 0, b.z), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), b.ry), new V3(b.s, b.s, b.s)); im.setMatrixAt(i, b.m); }); im.computeBoundingSphere(); group.add(im); } }
   // Locate persistent leaks above water without perturbing the layout seed.
   const lastLeak=[];

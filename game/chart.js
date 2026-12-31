@@ -35,6 +35,7 @@ export function createChart(n,size){
           <span style="color:#97cffe">⇩ &nbsp; Exit</span><span style="color:#edb9ff">◆ &nbsp; Waypoint</span>
           <span style="color:#a5ecfa">⚙ &nbsp; Sluice</span><span style="color:#fff3df">▲ &nbsp; You</span>
         </div>
+        <details id="dispatchLog"><summary style="cursor:pointer;color:#ffac94"></summary><div></div></details>
         <p id="chartStats"></p>
         <label for="routeRoom">Discovered rooms</label>
         <select id="routeRoom"></select>
@@ -141,6 +142,21 @@ export function createChart(n,size){
       const x=X(p.x/size),y=Z(p.z/size);
       ctx.font='bold 35px sans-serif';ctx.lineWidth=7;ctx.strokeStyle='#0c1516';ctx.strokeText(glyph,x,y);
       ctx.fillStyle=color;ctx.fillText(glyph,x,y);
+    }
+    const letters=world.breakables.filter(b=>b.dispatch).sort((a,b)=>a.dispatch.number-b.dispatch.number);
+    const journal=$('#dispatchLog'),pages=journal.querySelector('div');
+    journal.hidden=!letters.length;
+    pages.replaceChildren();
+    const found=letters.filter(b=>!b.alive).length;
+    journal.querySelector('summary').textContent='✉ Ferryman’s letters · '+found+'/'+letters.length;
+    const tip=document.createElement('p');
+    tip.textContent=found===3?'All three letters recovered':'Break red-sealed crates to recover letters.'+(letters.length===3?' All three earn 25 gold.':'');
+    pages.append(tip);
+    for(const b of letters){
+      if(b.alive){icon(b,'✉','#ffac94');continue;}
+      const entry=document.createElement('p');
+      entry.textContent=b.dispatch.number+' · '+b.dispatch.text;
+      pages.append(entry);
     }
     for(const c of loot)if(!c.open)icon(c,'▣','#ffda82');
     for(const room of world.rooms)if(room.altar&&!room.altar.used)icon(room.altar,'✦','#8bdec7');

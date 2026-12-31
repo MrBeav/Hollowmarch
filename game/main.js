@@ -1,4 +1,4 @@
-import {createChart} from './chart.js?v=bays-1';
+import {createChart} from './chart.js?v=letters-1';
 import {aimedAt,parry,tickDuel,commitAttack,feedback,swordMotion,duelHUD} from './duel.js';
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
@@ -661,7 +661,18 @@ function smash(b, dx = 0, dz = 0, v = 1.5) {
     }
     log(caught?'Frost burst · '+caught+' slowed':'Frost burst · no enemies in range');
   }
-  const real = !!b.body; if (real) phys.shatter(b, dx, dz, v * .6); b.alive = false; stock(W); const c = b.k === 'urn' ? [.32, .19, .12] : [.2, .12, .07]; chips.burst(b.k === 'urn' ? 'stone' : 'wood', b.x, (b.y || 0) + .45, b.z, real ? 11 : 26, 2.6, b.k === 'urn' ? .05 : .075); if (b.k === 'barrel' && !real) chips.burst('iron', b.x, .4, b.z, 3, 2, .06); decals.floor(MARK.dust, b.x, b.z, 1.5, .7); sparks.burst(new V3(b.x, .4, b.z), 7, .7, [.09, .08, .07], -.6, 1.2, -.1); snd.play('smash', ...pan(b.x, b.z)); const r = Math.random(); if (r < .42) drop('gold', b.x, b.z); else if (r < .53) drop('potion', b.x, b.z); else if (r < .62) drop('mana', b.x, b.z); }
+  const real = !!b.body; if (real) phys.shatter(b, dx, dz, v * .6); b.alive = false; stock(W); const c = b.k === 'urn' ? [.32, .19, .12] : [.2, .12, .07]; chips.burst(b.k === 'urn' ? 'stone' : 'wood', b.x, (b.y || 0) + .45, b.z, real ? 11 : 26, 2.6, b.k === 'urn' ? .05 : .075); if (b.k === 'barrel' && !real) chips.burst('iron', b.x, .4, b.z, 3, 2, .06); decals.floor(MARK.dust, b.x, b.z, 1.5, .7); sparks.burst(new V3(b.x, .4, b.z), 7, .7, [.09, .08, .07], -.6, 1.2, -.1); snd.play('smash', ...pan(b.x, b.z));
+  if(b.dispatch){
+    const all=W.breakables.filter(q=>q.dispatch),left=all.filter(q=>q.alive).length;
+    drop(b.dispatch.item,b.x,b.z);
+    sparks.burst(new V3(b.x,(b.y||0)+.55,b.z),23,2.2,[6,3,.6],.024,.76,3);
+    log('Letter '+b.dispatch.number+' · '+b.dispatch.text);
+    if(!left&&all.length===3){
+      P.gold+=25;snd.play('gold');log('Ferryman’s letters complete · +25 gold');
+    }else log('Recovered '+(all.length-left)+'/'+all.length+' · M to read');
+    return;
+  }
+  const r = Math.random(); if (r < .42) drop('gold', b.x, b.z); else if (r < .53) drop('potion', b.x, b.z); else if (r < .62) drop('mana', b.x, b.z); }
 function damage(e, m, d, crit, push = 1, zone = 'torso', side = 0) { if (!e.alive || e.st === 'roar') return; if (e.kind === 'boss' && e.st === 'stagger') m *= 1.25; m = Math.max(1, Math.round(m)); e.hp -= m; if (e.sp) { const c = Math.cos(e.yaw), s = Math.sin(e.yaw), lx = d.x * c - d.z * s, lz = d.x * s + d.z * c; react(e, zone, lx, lz, side || (Math.random() < .5 ? -1 : 1), (.5 + m / 40) * (push > 1.2 ? 1.5 : 1)); if (zone === 'legs') e.slow = 1.6; if (e.hp > 0 && e.kind === 'spider' && (push > 1.2 || crit || Math.random() < .3)) { const l = Object.keys(e.bones).filter(n => /^a\d/.test(n) && !e.lost?.has(n)); if (l.length > 4 && sever(e, l[Math.random() * l.length | 0], d, scene, .8)) snd.play('smash', ...pan(e.x, e.z), .4); } else if (e.hp > 0 && e.K.human && !e.K.cast && zone === 'torso' && !e.K.heavy && e.kind !== 'boss' && !e.K.bow && (push > 1.2 || crit) && e.hp < e.max * .6 && Math.random() < .55 && sever(e, 'uL', d, scene)) snd.play('smash', ...pan(e.x, e.z), .5); } e.seen = true; num(e, m, crit); const [p, g] = pan(e.x, e.z), plated = e.K.vars?.[0].armor && zone !== 'head'; snd.play('hit', p, g); if (plated) snd.play('block', p, g * .5); const h = e.y + (e.K.h || (zone === 'head' ? 1.6 : zone === 'legs' ? .6 : 1.2) * e.K.scale); combatFX.impact(new V3(e.x-d.x*e.K.r*.65,h,e.z-d.z*e.K.r*.65),{x:-d.x,z:-d.z},plated?'metal':e.kind==='spider'?'shell':'bone',crit?1.5:push>1.2?1.25:.85); sparks.burst(new V3(e.x - d.x * .25, h, e.z - d.z * .25), crit ? 26 : 15, 2.6, e.kind === 'spider' ? [.16, .22, .05] : [.30, .26, .20], e.kind === 'spider' ? -.05 : -.028, .6, 9, { x: d.x * .4, z: d.z * .4 }); { const n = Math.min(22, 4 + m * .16 | 0), px = e.x - d.x * e.K.r * .5, pz = e.z - d.z * e.K.r * .5; if (e.kind === 'spider') { decals.floor(MARK.splat, e.x + d.x * (.3 + Math.random() * .6), e.z + d.z * (.3 + Math.random() * .6), .35 + m * .008); } else { chips.burst(plated ? 'iron' : 'bone', px, h, pz, plated ? n * .4 : n, 2.3, plated ? .018 : .026, { x: d.x * .35, z: d.z * .35 }); if (crit || push > 1.2) sparks.burst(new V3(px, h, pz), 4, .6, [.13, .12, .10], -.4, .8, -.1); } } sparks.burst(new V3(e.x - d.x * .3, h, e.z - d.z * .3), 7, 3, [10, 5, 1.4], .011, .25, 6); const big = e.kind === 'boss' ? .1 : e.kind === 'keeper' || e.kind === 'brute' ? .35 : 1; e.kb.x += d.x * 4.2 * push * big; e.kb.z += d.z * 4.2 * push * big; if (e.kind !== 'boss' && e.st !== 'rise' && (push > 1.2 || (e.st !== 'strike' && Math.random() < .55 * big))) { e.st = 'stagger'; e.t = 0; e.sg = push > 1.2 ? .75 : .34; } if (e.hp <= 0) kill(e, d, push); foeBar(e); }
 function kill(e, d, push) { if (!e.alive) return; e.alive = false;
   if(e.frostwatch){
@@ -782,6 +793,17 @@ function loot(dt) { hold = null; let hd = 1.9; const look = (x, z, r) => { const
     }};
   }
   for (const o of W.rooms) if (o.altar && !o.altar.used) { const q = look(o.altar.x, o.altar.z, 2.7); if (q < 2.7 && !hold) hold = { t: `Pray at the altar\nRestores health and mana${arms.L.stage || arms.L.lost.size || arms.R.lost.size ? ', and what was cut away' : ''}, once`, act: 'pray', f: () => { o.altar.used = 1; lash = 0; arms.R.load(null); arms.L.load(null); body.load(null); if (gone) gone.lit = 0; P.hp = P.max; P.mp = P.mpm; snd.play('level'); sparks.burst(new V3(o.altar.x, 1.3, o.altar.z), 60, 1.6, [1.5, 3.5, 8], .02, 2, -.6); log('The altar goes quiet'); } }; }
+  if(!hold)for(const b of W.breakables){
+    if(!b.dispatch||!b.alive||look(b.x,b.z,2.15)>=9||!los(W,P.x,P.z,b.x,b.z))continue;
+    const letter=b.dispatch;
+    hold={t:'Inspect red seal · Letter '+letter.number,act:'reach',f:()=>{
+      if(!b.alive)return;
+      snd.noise(2100,570,.22,.046,1.1);
+      log('“'+letter.text+'”');
+      log('Break the crate for '+({potion:'a potion',mana:'mana',gold:'gold'})[letter.item]+' and keep the letter.');
+    }};
+    break;
+  }
   const e = W.exitPos; if (e && look(e.x, e.z, 2.6) < 9) hold = P.key ? { t: 'Descend', act: 'turn', f: descend } : { t: 'Locked. The Keybearer carries the key', act: 'tug', f: () => snd.play('block', 0, .5) }; }
 function descend() { state = 'fade'; snd.play('gate'); let t = 0; const f = () => { t += .06; post.fin.uniforms.uFade.value = Math.max(0, 1 - t); if (t < 1.1) return setTimeout(f, 30); travel(P.depth + 1, () => { build(P.depth + 1); keep(); }); }; f(); }
 // ---------------------------------------------------------------- HUD
