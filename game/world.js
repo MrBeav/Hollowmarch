@@ -1,3 +1,4 @@
+import { landmarks } from './landmarks.js?v=bays-1';
 // Dungeon generator: rooms and corridors, architecture merged into chunks, light baked on the CPU.
 import * as THREE from 'three';
 import { SURFACE, Field, PIECES, pieceGrid, shape, secrets, raise, shuffle, Traps } from './spaces.js';
@@ -538,6 +539,7 @@ export function generate(seed, depth, planOnly = false) {
     }
   }
   for (const s of hid) { chests.push({ x: s.cx, z: s.cz, ry: Math.atan2(-s.a, -s.b), rich: 1 }); solids.push({ x: s.cx, z: s.cz, r: .45 }); add(pr('candles'), s.cx + 1, 0, s.cz + .8); add(pr('bones'), s.cx - 1.1, 0, s.cz - .9, d2() * 6); light(s.cx + .6, 1.0, s.cz + .5, .55, [1, .62, .28], 7); }
+  landmarks({rooms,room,N,C,open,field:F,skies:vaults.skies,add,at,bev,proto,light,skullGeo,decor});
   for (const q of hung) { const o = rooms[q.rm]; if (o) q.h = o.vy(q.x, q.z); q.n = Math.max(6, (q.h - q.low) / .085 | 0); }
   const kit = { quad, add, proto, at, bev, d2, H, id, isOpen, N, mats, rooms, ck }; raise(kit, F);
   // meshes. Each chunk also gets one plain copy of everything solid in it: it casts all the shadows in one draw, and it is

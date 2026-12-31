@@ -17,7 +17,7 @@ function route(world,known,n,start,end){
       queue.push(next);
     }
   }
-  return [];
+  return end==null?queue:[];
 }
 
 export function createChart(n,size){
@@ -36,6 +36,8 @@ export function createChart(n,size){
           <span style="color:#a5ecfa">⚙ &nbsp; Sluice</span><span style="color:#fff3df">▲ &nbsp; You</span>
         </div>
         <p id="chartStats"></p>
+        <label for="routeRoom">Discovered rooms</label>
+        <select id="routeRoom"></select>
         <p id="chartHelp" role="status"></p>
         <button id="unpin">Clear waypoint</button>
         <button id="closeChart">Return to game</button>
@@ -53,6 +55,8 @@ export function createChart(n,size){
     .chartSheet small{letter-spacing:.19em;color:#d4b079;font-size:13px;text-transform:uppercase}
     .chartSheet h2{font:600 clamp(31px,3vw,48px)/1.05 'Grenze Gotisch',Georgia,serif;margin:8px 0 16px;color:#ffe0a8}
     .chartSheet p{font:inherit;margin:14px 0;color:#d1c3b1}
+    #routeRoom{display:block;width:100%;margin-top:6px;background:#211d1b;border:1px solid #ac905e;padding:8px;color:#ebd4a5;font:inherit}
+    #routeRoom:focus-visible{outline:2px solid #edb9ff}
     .chartKey{display:grid;grid-template-columns:1fr 1fr;gap:9px;border-block:1px solid #bca17252;padding:17px 0;font-size:16px}
     #chartHelp{color:#edb9ff;min-height:2.7em}
     #dungeonChart button{width:100%;margin:4px 0;padding:10px;color:#ffedcd;border:1px solid #957547;background:#282017;font:600 17px Georgia;cursor:pointer}
@@ -76,7 +80,27 @@ export function createChart(n,size){
     }
     return cache.path;
   }
+  const picker=$('#routeRoom');
+  function destinations(){
+    const start=cell(player),best=new Map();
+    // One flood fill gives all reachable tiles, closest by travel distance first.
+    for(const i of route(world,known,n,start,null)){
+      const o=world.rooms[world.room[i]];
+      if(!o?.landmark||i===start)continue;
+      const score=(i%n-o.cx)**2+(Math.floor(i/n)-o.cz)**2+(world.F.k[i]==='.'?0:4);
+      if(!best.has(o)||best.get(o).score>score)best.set(o,{i,score});
+    }
+    picker.replaceChildren(new Option(best.size?'Choose a destination…':'No routes yet',''));
+    for(const [o,{i}] of best)picker.add(new Option(o.landmark,String(i)));
+    picker.disabled=!best.size;
+  }
+  picker.onchange=()=>{
+    world.pin=picker.value===''?null:Number(picker.value);
+    cache=null;paint();
+  };
   function paint(){
+    picker.value=String(world.pin??'');
+    if(picker.selectedIndex<0)picker.selectedIndex=0;
     const tiles=[];
     for(let i=0;i<known.length;i++)if(known[i]&&world.open(i%n,Math.floor(i/n)))tiles.push(i);
     const xx=tiles.map(i=>i%n),zz=tiles.map(i=>Math.floor(i/n));
@@ -151,12 +175,13 @@ export function createChart(n,size){
       $('#chartFloor').textContent='Floor '+p.depth+'  /  Dungeon map';
       $('#chartName').textContent=w.th.name;
       $('#chartGoal').textContent=document.querySelector('#goal span').textContent;
-      paint();dialog.showModal();dialog.scrollTop=0;
+      destinations();paint();dialog.showModal();dialog.scrollTop=0;
     },
     trail(w,p,seen,dot,time){
       if(w.pin!=null&&w.pin===cell(p)){w.pin=null;cache=null;}
       const path=pinPath(w,p,seen);
-      const label=path.length?'M · Map   /   ◆ '+(path.length-1)+' cells':'M · Map';
+      const here=w.rooms[w.room[cell(p)]]?.landmark;
+      const label=path.length?'M · Map   /   ◆ '+(path.length-1)+' cells':here?'M · Map   /   '+here:'M · Map';
       if(tag.textContent!==label)tag.textContent=label;
       if(path.length<2){cache=null;return false}
       for(let j=1;j<Math.min(10,path.length);j++){

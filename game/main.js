@@ -1,4 +1,4 @@
-import {createChart} from './chart.js?v=map-1';
+import {createChart} from './chart.js?v=bays-1';
 import {aimedAt,parry,tickDuel,commitAttack,feedback,swordMotion,duelHUD} from './duel.js';
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
